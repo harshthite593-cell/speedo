@@ -1,0 +1,379 @@
+/* src/pages/speedoInfo.css */
+
+.speedo-info {
+  min-height: 100vh;
+  background: var(--bg-color);
+  color: var(--font-color);
+  font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI",
+    sans-serif;
+  transition: background 0.3s ease, color 0.3s ease;
+}
+
+/* Hero */
+
+.speedo-info__hero {
+  position: relative;
+  overflow: hidden;
+  padding: 2.75rem 1.25rem 2rem;
+  background: radial-gradient(
+      circle at 0% 0%,
+      rgba(56, 189, 248, 0.15),
+      transparent 55%
+    ),
+    radial-gradient(
+      circle at 100% 100%,
+      rgba(59, 130, 246, 0.18),
+      transparent 55%
+    ),
+    linear-gradient(
+      135deg,
+      var(--primary-color, #0ea5e9),
+      var(--secondary-color, #22c55e)
+    );
+  color: var(--hero-text-color, #f9fafb);
+}
+
+.speedo-info__hero-inner {
+  max-width: 980px;
+  margin: 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1.5rem;
+}
+
+.speedo-info__hero-content {
+  max-width: 640px;
+}
+
+.speedo-info__eyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.2rem 0.7rem;
+  border-radius: 999px;
+  background: rgba(15, 23, 42, 0.25);
+  font-size: 0.75rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.speedo-info__title {
+  margin: 0.7rem 0 0.35rem;
+  font-size: 1.9rem;
+  font-weight: 700;
+}
+
+.speedo-info__subtitle {
+  margin: 0;
+  font-size: 0.95rem;
+  max-width: 36rem;
+  opacity: 0.94;
+}
+
+/* Hero badge with pulse */
+
+.speedo-info__hero-badge {
+  position: relative;
+  width: 120px;
+  height: 120px;
+  flex-shrink: 0;
+}
+
+.speedo-info__pulse {
+  position: absolute;
+  inset: 0;
+  border-radius: 999px;
+  background: radial-gradient(
+    circle,
+    rgba(248, 250, 252, 0.55),
+    transparent 70%
+  );
+  animation: speedo-pulse 2.2s ease-out infinite;
+}
+
+.speedo-info__badge-core {
+  position: absolute;
+  inset: 18px;
+  border-radius: 999px;
+  background: rgba(15, 23, 42, 0.85);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 15px 40px rgba(15, 23, 42, 0.5);
+}
+
+.speedo-info__badge-label {
+  font-size: 0.8rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.12em;
+}
+
+/* Hero overlay shimmer */
+
+.speedo-info__hero-gradient {
+  pointer-events: none;
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    120deg,
+    transparent 0%,
+    rgba(248, 250, 252, 0.09) 40%,
+    transparent 100%
+  );
+  mix-blend-mode: screen;
+  opacity: 0.7;
+  animation: speedo-hero-shimmer 6s linear infinite;
+}
+
+/* Main layout */
+
+.speedo-info__main {
+  max-width: 980px;
+  margin: 0 auto;
+  padding: 1.75rem 1.25rem 2.75rem;
+}
+
+/* Sections */
+
+.speedo-info__section {
+  margin-bottom: 2.25rem;
+}
+
+.speedo-info__section-header {
+  margin-bottom: 1rem;
+}
+
+.speedo-info__section-title {
+  margin: 0 0 0.4rem;
+  font-size: 1.3rem;
+  font-weight: 600;
+  color: var(--heading-color, var(--font-color));
+}
+
+.speedo-info__section-text {
+  margin: 0;
+  font-size: 0.94rem;
+  line-height: 1.7;
+  color: var(--muted-color, #6b7280);
+}
+
+/* Accent section */
+
+.speedo-info__section--accent {
+  padding: 1.25rem 1rem;
+  border-radius: 0.9rem;
+  background: var(--card-accent-bg, rgba(15, 23, 42, 0.04));
+  border: 1px solid var(--card-accent-border, rgba(148, 163, 184, 0.35));
+}
+
+/* Grid */
+
+.speedo-info__grid {
+  display: grid;
+  gap: 1rem;
+}
+
+.speedo-info__grid--3 {
+  grid-template-columns: 1fr;
+}
+
+.speedo-info__grid--2 {
+  grid-template-columns: 1fr;
+}
+
+/* Cards & features */
+
+.speedo-info__card,
+.speedo-info__feature {
+  background: var(--card-bg, #ffffff);
+  border-radius: 0.9rem;
+  padding: 1rem;
+  border: 1px solid var(--card-border, rgba(148, 163, 184, 0.28));
+  box-shadow: 0 12px 30px var(--card-shadow, rgba(15, 23, 42, 0.06));
+  transform: translateY(4px);
+  opacity: 0;
+  animation: speedo-fade-up 0.6s ease forwards;
+}
+
+.speedo-info__card--delay-1 {
+  animation-delay: 0.05s;
+}
+
+.speedo-info__card--delay-2 {
+  animation-delay: 0.15s;
+}
+
+.speedo-info__card--delay-3 {
+  animation-delay: 0.25s;
+}
+
+.speedo-info__card-title,
+.speedo-info__feature-title {
+  margin: 0 0 0.4rem;
+  font-size: 1rem;
+  font-weight: 600;
+  color: var(--heading-color, var(--font-color));
+}
+
+.speedo-info__card-text,
+.speedo-info__feature-text {
+  margin: 0;
+  font-size: 0.9rem;
+  line-height: 1.6;
+}
+
+/* Hover */
+
+.speedo-info__card:hover,
+.speedo-info__feature:hover {
+  transform: translateY(0);
+  box-shadow: 0 18px 35px var(--card-shadow-hover, rgba(15, 23, 42, 0.12));
+  transition: transform 0.18s ease, box-shadow 0.18s ease,
+    border-color 0.18s ease;
+  border-color: var(--primary-color, #0ea5e9);
+}
+
+/* Timeline */
+
+.speedo-info__timeline {
+  position: relative;
+  list-style: none;
+  margin: 0;
+  padding: 0 0 0 1.2rem;
+}
+
+.speedo-info__timeline::before {
+  content: "";
+  position: absolute;
+  left: 0.3rem;
+  top: 0.15rem;
+  bottom: 0.15rem;
+  width: 2px;
+  background: linear-gradient(
+    to bottom,
+    var(--primary-color, #0ea5e9),
+    rgba(14, 165, 233, 0)
+  );
+}
+
+.speedo-info__timeline-item {
+  position: relative;
+  padding-bottom: 0.85rem;
+}
+
+.speedo-info__timeline-dot {
+  position: absolute;
+  left: -0.05rem;
+  top: 0.2rem;
+  width: 0.55rem;
+  height: 0.55rem;
+  border-radius: 999px;
+  background: var(--primary-color, #0ea5e9);
+  box-shadow: 0 0 0 6px rgba(56, 189, 248, 0.25);
+}
+
+.speedo-info__timeline-body {
+  padding-left: 0.8rem;
+}
+
+.speedo-info__timeline-title {
+  margin: 0 0 0.25rem;
+  font-size: 0.96rem;
+  font-weight: 600;
+}
+
+.speedo-info__timeline-text {
+  margin: 0;
+  font-size: 0.88rem;
+  line-height: 1.6;
+  color: var(--muted-color, #6b7280);
+}
+
+/* Animations */
+
+@keyframes speedo-pulse {
+  0% {
+    transform: scale(0.75);
+    opacity: 0.55;
+  }
+  70% {
+    transform: scale(1.15);
+    opacity: 0;
+  }
+  100% {
+    transform: scale(1.15);
+    opacity: 0;
+  }
+}
+
+@keyframes speedo-hero-shimmer {
+  0% {
+    transform: translateX(-40%);
+  }
+  100% {
+    transform: translateX(40%);
+  }
+}
+
+@keyframes speedo-fade-up {
+  0% {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(4px);
+  }
+}
+
+/* Responsive */
+
+@media (min-width: 640px) {
+  .speedo-info__title {
+    font-size: 2.1rem;
+  }
+
+  .speedo-info__subtitle {
+    font-size: 1rem;
+  }
+
+  .speedo-info__grid--3 {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .speedo-info__grid--2 {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 720px) {
+  .speedo-info__hero-inner {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+
+  .speedo-info__hero-badge {
+    align-self: center;
+  }
+}
+
+@media (min-width: 1024px) {
+  .speedo-info__title {
+    font-size: 2.3rem;
+  }
+}
+/* example: in your main theme file, not inside speedoInfo.css */
+[data-theme="dark"] {
+  --bg-color: #020617;
+  --font-color: #e5e7eb;          /* main text */
+  --heading-color: #f9fafb;
+  --muted-color: #cbd5f5;         /* was too dark/gray, make it lighter */
+  --card-bg: #020617;
+  --card-border: rgba(148, 163, 184, 0.35);
+  --card-shadow: rgba(0, 0, 0, 0.7);
+  --card-accent-bg: rgba(15, 23, 42, 0.9);
+  --card-accent-border: rgba(148, 163, 184, 0.6);
+  --hero-text-color: #e5e7eb;
+}

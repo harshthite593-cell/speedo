@@ -1,0 +1,200 @@
+.traffic-stats-card {
+  margin-top: 1.5rem;
+  padding: 1.4rem 1.6rem;
+  border-radius: 16px;
+  background-color: var(--card-bg);
+  border: 1px solid var(--border);
+  box-shadow: 0 10px 26px rgba(15, 23, 42, 0.14);
+  color: var(--text);
+}
+
+.traffic-stats-header {
+  margin-bottom: 0.8rem;
+}
+
+.traffic-stats-title {
+  margin: 0 0 0.2rem;
+  font-size: 1.2rem;
+  font-weight: 600;
+  color: var(--text);
+}
+
+.traffic-stats-subtitle {
+  margin: 0;
+  font-size: 0.9rem;
+  color: var(--muted-text, #6b7280);
+}
+
+.traffic-stats-empty {
+  margin-top: 0.8rem;
+  font-size: 0.9rem;
+  color: var(--muted-text, #6b7280);
+}
+
+/* Table */
+.traffic-stats-table {
+  width: 100%;
+  margin-top: 0.8rem;
+  border-collapse: collapse;
+  font-size: 0.9rem;
+}
+/* speedostatstraffic.css */
+
+.traffic-stats-chart-wrapper {
+  margin-top: 0.8rem;
+  width: 100%;
+  max-width: 880px;    /* control width */
+  max-height: 460px;   /* control height */
+}
+
+/* Let canvas scale down with the container */
+.traffic-stats-chart-wrapper canvas {
+  width: 100% !important;
+  height: 100% !important;
+}
+
+.traffic-stats-table th,
+.traffic-stats-table td {
+  padding: 0.5rem 0.6rem;
+  text-align: left;
+  border-bottom: 1px solid var(--border);
+}
+
+.traffic-stats-table th {
+  font-weight: 600;
+  color: var(--muted-text, #6b7280);
+}
+
+.traffic-stats-table tr:hover {
+  background-color: rgba(148, 163, 184, 0.08);
+}
+
+@media (max-width: 640px) {
+  .traffic-stats-card {
+    padding: 1.1rem 1.2rem;
+  }
+
+  .traffic-stats-title {
+    font-size: 1.05rem;
+  }
+}
+.traffic-page-shell {
+  min-height: calc(100vh - 64px);
+  padding: 16px;
+  box-sizing: border-box;
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 1.5fr);
+  gap: 16px;
+}
+
+/* Chart card */
+.traffic-stats-card {
+  background: var(--card-bg, rgba(255, 255, 255, 0.96));
+  border-radius: 18px;
+  border: 1px solid var(--card-border, rgba(148, 163, 184, 0.55));
+  box-shadow: 0 16px 40px rgba(15, 23, 42, 0.2);
+  padding: 16px 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.traffic-stats-header {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.traffic-stats-title {
+  margin: 0;
+  font-size: 1.4rem;
+}
+
+.traffic-stats-subtitle {
+  margin: 0;
+  font-size: 0.9rem;
+  opacity: 0.8;
+}
+
+.traffic-stats-empty {
+  margin: 0;
+  font-size: 0.85rem;
+  opacity: 0.8;
+}
+
+.traffic-stats-chart-wrapper {
+  position: relative;
+  margin-top: 6px;
+  height: 260px;
+}
+
+/* Impact card */
+.traffic-impact-card {
+  background: var(--card-bg, rgba(255, 255, 255, 0.96));
+  border-radius: 18px;
+  border: 1px solid var(--card-border, rgba(148, 163, 184, 0.55));
+  box-shadow: 0 16px 40px rgba(15, 23, 42, 0.2);
+  padding: 16px 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.traffic-impact-header {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.traffic-impact-title {
+  margin: 0;
+  font-size: 1.3rem;
+}
+
+.traffic-impact-subtitle {
+  margin: 0;
+  font-size: 0.9rem;
+  opacity: 0.8;
+}
+
+.traffic-impact-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.impact-stat-card {
+  padding: 10px 12px;
+  border-radius: 12px;
+  border: 1px solid var(--card-border, rgba(148, 163, 184, 0.6));
+  background: radial-gradient(circle at top left, #eff6ff 0, #ffffff 55%);
+}
+
+.impact-label {
+  font-size: 0.8rem;
+  opacity: 0.8;
+  display: block;
+  margin-bottom: 4px;
+}
+
+.impact-value {
+  font-size: 1.1rem;
+  font-weight: 600;
+}
+
+.traffic-impact-note {
+  margin: 4px 0 0;
+  font-size: 0.8rem;
+  opacity: 0.8;
+}
+
+/* Responsive */
+@media (max-width: 900px) {
+  .traffic-page-shell {
+    grid-template-columns: 1fr;
+  }
+
+  .traffic-stats-chart-wrapper {
+    height: 220px;
+  }
+}

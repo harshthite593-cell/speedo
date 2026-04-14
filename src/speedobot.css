@@ -1,0 +1,100 @@
+/* src/pages/speedobot.css */
+.speedobot-toggle {
+  position: fixed;
+  bottom: 16px;
+  right: 16px;
+  width: 48px;
+  height: 48px;
+  border-radius: 999px;
+  border: none;
+  background: #111827;
+  color: white;
+  font-size: 22px;
+  cursor: pointer;
+  z-index: 100;
+}
+
+.speedobot-window {
+  position: fixed;
+  bottom: 80px;
+  right: 16px;
+  width: 320px;
+  max-height: 420px;
+  background: #ffffff;
+  border-radius: 12px;
+  box-shadow: 0 10px 25px rgba(0, 0, 0, 0.2);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  z-index: 100;
+}
+
+.speedobot-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 8px 10px;
+  background: #111827;
+  color: white;
+  font-size: 14px;
+}
+
+.speedobot-voice-btn,
+.speedobot-close-btn {
+  border: none;
+  background: transparent;
+  color: white;
+  cursor: pointer;
+  margin-left: 4px;
+}
+
+.speedobot-messages {
+  flex: 1;
+  padding: 8px;
+  overflow-y: auto;
+  background: #f9fafb;
+}
+
+.speedobot-msg {
+  margin-bottom: 6px;
+  padding: 6px 8px;
+  border-radius: 8px;
+  font-size: 13px;
+}
+
+.speedobot-msg-user {
+  background: #2563eb;
+  color: white;
+  align-self: flex-end;
+}
+
+.speedobot-msg-bot {
+  background: #e5e7eb;
+  color: #111827;
+  align-self: flex-start;
+}
+
+.speedobot-input-row {
+  display: flex;
+  padding: 6px;
+  border-top: 1px solid #e5e7eb;
+}
+
+.speedobot-input-row input {
+  flex: 1;
+  border: 1px solid #d1d5db;
+  border-radius: 8px;
+  padding: 4px 8px;
+  font-size: 13px;
+}
+
+.speedobot-input-row button {
+  margin-left: 6px;
+  padding: 4px 10px;
+  border-radius: 8px;
+  border: none;
+  background: #111827;
+  color: white;
+  font-size: 13px;
+  cursor: pointer;
+}

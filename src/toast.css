@@ -1,0 +1,68 @@
+.toast {
+  position: fixed;
+  top: 1.2rem;
+  right: 1.2rem;
+  padding: 0.75rem 1.4rem;
+  border-radius: 12px 0 12px 12px;
+  font-size: 0.9rem;
+  font-weight: 600;
+  width: 60px;
+  color: #111827;
+  background: #ffffff;
+  box-shadow: 0 14px 30px rgba(15, 23, 42, 0.45);
+  z-index: 9999;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-width: 260px;
+  border-left: 4px solid transparent;
+}
+
+/* Success: subtle green */
+.toast--success {
+  border-left-color: #16a34a;
+  background: #ecfdf3;
+  color: #14532d;
+}
+
+/* Info: blue */
+.toast--info {
+  border-left-color: #2563eb;
+  background: #eff6ff;
+  color: #1d4ed8;
+}
+
+/* Strong warning / error: bright & urgent */
+.toast--error {
+  border-left-color: #dc2626;
+  background: linear-gradient(135deg, #fee2e2, #fecaca);
+  color: #7f1d1d;
+}
+
+/* Optional: small icon circle on the left (you can add a span if you like) */
+.toast::before {
+  content: "!";
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  border-radius: 999px;
+  font-size: 0.8rem;
+  font-weight: 800;
+  background: rgba(248, 113, 113, 0.95);
+  color: #fef2f2;
+}
+
+/* Only show red icon for error; fade for others */
+.toast--success::before {
+  background: rgba(74, 222, 128, 0.95);
+  color: #052e16;
+  content: "✓";
+}
+.toast--info::before {
+  background: rgba(96, 165, 250, 0.95);
+  color: #0b1120;
+  content: "i";
+}

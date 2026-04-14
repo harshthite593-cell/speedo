@@ -1,0 +1,359 @@
+/* src/pages/rider.css */
+
+.rider-page {
+  margin-top: 70px;
+  min-height: 100vh;
+  padding: 2rem 1.5rem;
+  box-sizing: border-box;
+  background-color: var(--bg);
+  color: var(--text);
+}
+
+/* Constrain content width */
+.rider-top,
+.rider-requests-section {
+  max-width: 1120px;
+  margin: 0 auto 2rem;
+}
+
+/* Top header */
+.rider-header {
+  margin-bottom: 1rem;
+}
+
+.rider-title {
+  margin: 0 0 0.3rem;
+  font-size: 1.8rem;
+  font-weight: 700;
+  color: var(--text);
+}
+
+.rider-subtitle {
+  margin: 0;
+  font-size: 0.95rem;
+  color: var(--muted-text, #6b7280);
+}
+
+/* Verification card */
+.rider-verification-card {
+  margin-top: 1rem;
+  padding: 1.1rem 1.4rem;
+  border-radius: 14px;
+  background-color: var(--card-bg);
+  border: 1px solid var(--border, rgba(148, 163, 184, 0.7));
+  box-shadow: 0 10px 26px rgba(15, 23, 42, 0.14);
+  box-sizing: border-box;
+}
+
+.rider-verification-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 0.35rem;
+  gap: 8px;
+}
+
+.rider-verification-header h2 {
+  margin: 0;
+  font-size: 1.05rem;
+  font-weight: 600;
+  color: var(--text);
+}
+
+.rider-verification-badge {
+  padding: 4px 10px;
+  border-radius: 999px;
+  font-size: 0.8rem;
+  font-weight: 600;
+}
+
+/* badge colors by status */
+.rider-verification-badge--none {
+  background-color: var(--badge-none-bg, #f3f4f6);
+  color: var(--badge-none-text, #4b5563);
+}
+
+.rider-verification-badge--pending {
+  background-color: var(--badge-pending-bg, #fef3c7);
+  color: var(--badge-pending-text, #92400e);
+}
+
+.rider-verification-badge--verified {
+  background-color: var(--badge-verified-bg, #bbf7d0);
+  color: var(--badge-verified-text, #14532d);
+}
+
+.rider-verification-badge--rejected {
+  background-color: var(--badge-rejected-bg, #fee2e2);
+  color: var(--badge-rejected-text, #991b1b);
+}
+
+.rider-verification-text {
+  margin: 0;
+  font-size: 0.9rem;
+  color: var(--muted-text, #6b7280);
+}
+
+/* Traffic banner */
+/* Traffic banner – danger / red style */
+.rider-traffic-banner {
+  margin-top: 0.8rem;
+  padding: 0.6rem 0.9rem;
+  border-radius: 12px;
+  background: var(--traffic-bg-danger, #fee2e2); /* light red */
+  border: 1px solid var(--traffic-border-danger, #fca5a5); /* red border */
+  color: var(--traffic-text-danger, #7f1d1d); /* dark red text */
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  box-sizing: border-box;
+}
+
+.rider-traffic-label {
+  font-size: 0.8rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--traffic-label-danger, #b91c1c); /* stronger red for label */
+}
+
+.rider-traffic-text {
+  font-size: 0.9rem;
+}
+
+
+/* Form card */
+.rider-form-card {
+  margin-top: 1rem;
+  background-color: var(--card-bg);
+  border-radius: 16px;
+  padding: 1.4rem 1.6rem;
+  box-shadow: 0 12px 30px rgba(15, 23, 42, 0.16);
+  border: 1px solid var(--border, rgba(148, 163, 184, 0.7));
+  box-sizing: border-box;
+}
+
+.rider-form-title {
+  margin: 0 0 0.35rem;
+  font-size: 1.1rem;
+  font-weight: 600;
+  color: var(--text);
+}
+
+.rider-form-help {
+  margin: 0 0 1rem;
+  font-size: 0.9rem;
+  color: var(--muted-text, #6b7280);
+}
+
+/* Grid – keep it contained */
+.rider-form-grid {
+  display: grid;
+  grid-template-columns: 2fr 2fr 2fr 2fr auto;
+  gap: 0.9rem;
+}
+
+/* Fields */
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+  min-width: 0;
+}
+
+.field-label {
+  font-size: 0.8rem;
+  color: var(--muted-text, #6b7280);
+}
+
+/* INPUTS – stronger visible border + theme */
+.field-input {
+  width: 100%;
+  padding: 0.55rem 0.75rem;
+  border-radius: 10px;
+  border: 1px solid var(--border-strong, rgba(148, 163, 184, 0.95));
+  font-size: 0.9rem;
+  outline: none;
+  background-color: var(--input-bg, var(--card-bg));
+  color: var(--text);
+  box-sizing: border-box;
+  transition: border-color 140ms ease, box-shadow 140ms ease,
+    background-color 140ms ease, color 140ms ease;
+}
+
+.field-input:focus {
+  border-color: var(--primary, #2563eb);
+  color: var(--text);
+  box-shadow: 0 0 0 1px rgba(37, 99, 235, 0.35);
+  background-color: var(--input-focus-bg, #f3f7ff);
+}
+
+/* Button field */
+.field-button {
+  display: flex;
+  align-items: flex-end;
+}
+
+/* Primary button */
+#button1 {
+  margin: 0;
+}
+
+.btn-primary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0.6rem 1.4rem;
+  border-radius: 999px;
+  border: none;
+  background-color: var(--primary, #ff9800);
+  color: var(--on-primary, #ffffff);
+  font-size: 0.9rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: transform 140ms ease, box-shadow 140ms ease,
+    background-color 140ms ease, color 140ms ease;
+  box-shadow: 0 6px 14px rgba(0, 0, 0, 0.22);
+}
+
+.btn-primary:hover {
+  background-color: var(--primary-hover, #fb8c00);
+  color: var(--primary-hover-text, #111827);
+  transform: translateY(-1px);
+  box-shadow: 0 8px 18px rgba(0, 0, 0, 0.25);
+}
+
+.btn-primary:active {
+  color: var(--primary-hover-text, #111827);
+  transform: scale(0.97);
+  box-shadow: 0 3px 8px rgba(0, 0, 0, 0.2);
+}
+
+.btn-primary--sm {
+  padding: 0.45rem 1.1rem;
+  font-size: 0.85rem;
+}
+
+/* Secondary buttons */
+.btn-secondary {
+  padding: 0.5rem 1.2rem;
+  border-radius: 999px;
+  border: 1px solid var(--border, rgba(148, 163, 184, 0.8));
+  background-color: var(--card-bg);
+  color: var(--text);
+  font-size: 0.85rem;
+  cursor: pointer;
+  transition: background-color 140ms ease, box-shadow 140ms ease,
+    border-color 140ms ease, color 140ms ease;
+}
+
+.btn-secondary:hover {
+  background-color: var(--secondary-hover-bg, #f3f4f6);
+  border-color: var(--border-strong, #9ca3af);
+  color: var(--text);
+  box-shadow: 0 4px 10px rgba(15, 23, 42, 0.08);
+}
+
+.btn-secondary--danger {
+  border-color: var(--danger, #b91c1c);
+  color: var(--danger, #b91c1c);
+  background-color: transparent;
+}
+
+/* Requests section */
+.rider-requests-section {
+  max-width: 1120px;
+  margin: 0 auto 2rem;
+}
+
+.rider-requests-header {
+  margin: 1.5rem 0 0.5rem;
+}
+
+.rider-requests-title {
+  margin: 0 0 0.2rem;
+  font-size: 1.3rem;
+  font-weight: 600;
+  color: var(--text);
+}
+
+.rider-requests-subtitle {
+  margin: 0;
+  font-size: 0.9rem;
+  color: var(--muted-text, #6b7280);
+}
+
+.rider-requests-empty {
+  margin-top: 0.8rem;
+  font-size: 0.9rem;
+  color: var(--muted-text, #6b7280);
+}
+
+/* Requests list + cards */
+.rider-requests-list {
+  margin-top: 0.8rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.7rem;
+}
+
+.rider-request-card {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 0.85rem 1rem;
+  background-color: var(--card-bg);
+  border-radius: 12px;
+  border: 1px solid var(--border, rgba(148, 163, 184, 0.8));
+  box-shadow: 0 6px 14px rgba(15, 23, 42, 0.06);
+  box-sizing: border-box;
+}
+
+.rider-request-main {
+  font-size: 0.9rem;
+  color: var(--text);
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+}
+
+.rider-request-id span,
+.rider-request-route span {
+  font-weight: 600;
+}
+
+.rider-request-actions {
+  display: flex;
+  gap: 0.5rem;
+}
+
+/* Responsive */
+@media (max-width: 900px) {
+  .rider-page {
+    padding: 1.5rem 1rem;
+  }
+
+  .rider-form-grid {
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .rider-request-card {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0.6rem;
+  }
+
+  .rider-request-actions {
+    align-self: flex-end;
+  }
+}
+
+@media (max-width: 600px) {
+  .rider-form-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .rider-form-card {
+    padding: 1.1rem 1.1rem;
+  }
+}

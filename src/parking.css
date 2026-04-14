@@ -1,0 +1,147 @@
+/* src/parking.css - Rewritten for better alignment and responsiveness */
+.parking-page-shell {
+  min-height: calc(100vh - 64px);
+  padding: 24px 16px;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  max-width: 1200px;
+  margin: 0 auto;
+  animation: fadeIn 0.4s ease-out forwards;
+}
+
+.parking-hotspot-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px;
+  align-items: center;
+  justify-content: space-between;
+  background: var(--card-bg, #ffffff);
+  padding: 16px 20px;
+  border-radius: 12px;
+  box-shadow: 0 4px 12px -2px rgba(0, 0, 0, 0.08); border: 1px solid var(--border, #e5e7eb);
+}
+
+.parking-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  justify-content: center;
+}
+
+.parking-hotspot-select {
+  padding: 12px 16px;
+  border-radius: 8px;
+  border: 1px solid var(--border, #cbd5e1);
+  background: var(--bg, #f8fafc);
+  color: var(--text, #0f172a);
+  font-size: 1rem;
+  outline: none;
+  flex-grow: 1;
+  max-width: 400px;
+  transition: all 0.2s ease;
+}
+
+.parking-hotspot-select:focus {
+  border-color: #3b82f6;
+  box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.1);
+}
+
+.parking-hotspot-search-btn {
+  padding: 12px 24px;
+  border-radius: 8px;
+  border: none;
+  background: #3b82f6;
+  color: #ffffff;
+  font-weight: 600;
+  cursor: pointer;
+  transition: transform 0.2s ease, box-shadow 0.2s ease, background 0.2s ease;
+}
+
+.parking-toolbar button {
+  padding: 8px 16px;
+  border-radius: 9999px;
+  border: 1px solid var(--border, #cbd5e1);
+  background: var(--card-bg, #ffffff);
+  color: var(--text, #0f172a);
+  font-weight: 500;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.parking-hotspot-search-btn:hover:not(:disabled), .parking-toolbar button:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 4px 12px rgba(59, 130, 246, 0.2);
+  background: #2563eb;
+  color: #ffffff;
+  border-color: #2563eb;
+}
+
+.parking-hotspot-search-btn:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+  background: #94a3b8;
+  transform: translateY(0);
+}
+
+.parking-status-text {
+  text-align: center;
+  font-weight: 500;
+  color: var(--text, #334155);
+  font-size: 1rem;
+}
+
+.parking-status-error {
+  color: #ef4444;
+}
+
+.parking-map-frame {
+  position: relative;
+  flex: 1;
+  min-height: 55vh;
+  border-radius: 16px;
+  overflow: hidden;
+  border: 1px solid var(--border, #e2e8f0);
+  box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.1), 0 8px 10px -6px rgba(0, 0, 0, 0.1);
+  background: var(--card-bg, #ffffff);
+}
+
+.parking-map-glow {
+  position: absolute;
+  inset: -20px;
+  pointer-events: none;
+  background: radial-gradient(circle at center, rgba(59, 130, 246, 0.15) 0, transparent 65%);
+  animation: parkingPulse 4s infinite alternate;
+  z-index: 0;
+}
+
+.parking-map-inner {
+  height: 100%;
+  width: 100%;
+  position: relative;
+  z-index: 1;
+}
+
+@keyframes fadeIn {
+  from { opacity: 0; transform: translateY(15px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes parkingPulse {
+  0% { opacity: 0.7; transform: scale(0.98); }
+  100% { opacity: 1; transform: scale(1.02); }
+}
+
+@media (max-width: 768px) {
+  .parking-hotspot-toolbar {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .parking-hotspot-select {
+    max-width: 100%;
+  }
+  .parking-map-frame {
+    min-height: 65vh;
+  }
+}

@@ -1,0 +1,80 @@
+
+/* Parking Options Page Styles */
+.parking-options-shell {
+  min-height: calc(100vh - 64px);
+  padding: 40px 20px;
+  max-width: 900px;
+  margin: 0 auto;
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+}
+
+.parking-options-title {
+  font-size: 2.2rem;
+  font-weight: 800;
+  color: var(--text, #0f172a);
+  margin-bottom: 8px;
+}
+
+.parking-options-subtitle {
+  font-size: 1.1rem;
+  color: var(--muted-text, #64748b);
+  margin-bottom: 40px;
+}
+
+.parking-options-grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 24px;
+  justify-content: center;
+}
+
+.parking-option-card {
+  flex: 1 1 300px;
+  background: var(--card-bg, #ffffff);
+  border: 1px solid var(--border, #e2e8f0);
+  border-radius: 16px;
+  padding: 32px 24px;
+  cursor: pointer;
+  transition: all 0.3s cubic-bezier(0.16, 1, 0.3, 1);
+  box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.05);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+}
+
+.parking-option-card:hover {
+  transform: translateY(-4px);
+  box-shadow: 0 12px 24px -4px rgba(59, 130, 246, 0.15);
+  border-color: rgba(59, 130, 246, 0.4);
+}
+
+.parking-option-card.primary {
+  background: linear-gradient(135deg, #e0f2fe 0%, #ffffff 100%);
+  border-color: #bae6fd;
+}
+
+.parking-option-card.primary:hover {
+  border-color: #3b82f6;
+}
+
+.parking-option-icon {
+  font-size: 3rem;
+  margin-bottom: 8px;
+}
+
+.parking-option-card h2 {
+  margin: 0;
+  font-size: 1.4rem;
+  color: var(--text, #0f172a);
+}
+
+.parking-option-card p {
+  margin: 0;
+  color: var(--muted-text, #475569);
+  line-height: 1.5;
+  font-size: 0.95rem;
+}
