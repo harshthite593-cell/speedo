@@ -1,3 +1,5 @@
+import { supplementalTranslations } from "./i18nSupplemental.js";
+
 // i18n.js
 export const translations = {
   en: {
@@ -1280,5 +1282,28 @@ police_toast_update_error:
 },
 };
 
-export const createT = (language) => (key) =>
-  translations[language]?.[key] ?? translations.en[key] ?? key;
+for (const language of Object.keys(supplementalTranslations)) {
+  Object.assign(translations[language], supplementalTranslations[language]);
+}
+
+const translationCache = new Map();
+
+function interpolate(template, values) {
+  if (!values || typeof template !== "string") return template;
+  return template.replace(/\{\{(\w+)\}\}/g, (_match, key) =>
+    values[key] === undefined || values[key] === null ? "" : String(values[key])
+  );
+}
+
+export const createT = (language) => {
+  const selected = translations[language] ? language : "en";
+  if (!translationCache.has(selected)) {
+    translationCache.set(selected, (key, values) =>
+      interpolate(
+        translations[selected]?.[key] ?? translations.en[key] ?? key,
+        values
+      )
+    );
+  }
+  return translationCache.get(selected);
+};

@@ -1,102 +1,125 @@
-// src/pages/LoginPage.jsx
 import { useState } from "react";
-import { auth, db, googleProvider } from "./Firebase";
+import { useLocation, useNavigate } from "react-router-dom";
+import { auth, googleProvider } from "./Firebase";
 import { signInWithEmailAndPassword, signInWithPopup } from "firebase/auth";
-import { doc, setDoc } from "firebase/firestore";
+import { ensureUserProfiles } from "./services/profiles";
+import { isValidEmail, isValidPassword } from "./utils/validation";
 import "./auth.css";
 import { useToast } from "./ToastContext";
+import { useLanguage } from "./LanguageContext";
+import { createT } from "./i18n";
 
-function LoginPage({ onAuthSuccess }) {
+function destinationFrom(location) {
+  const from = location.state?.from;
+  return typeof from === "string" && from.startsWith("/") ? from : "/";
+}
+
+export default function LoginPage() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [loading, setLoading] = useState(false);
   const { showToast } = useToast();
+  const { language } = useLanguage();
+  const t = createT(language);
+  const navigate = useNavigate();
+  const location = useLocation();
+  const destination = destinationFrom(location);
 
-  const ensureUserProfile = async (user) => {
-    const ref = doc(db, "usersrr", user.uid);
-    await setDoc(
-      ref,
-      {
-        name: user.displayName || "",
-        email: user.email,
-      },
-      { merge: true }
-    );
+  const finishLogin = async (user) => {
+    try {
+      await ensureUserProfiles(user);
+    } catch {
+      showToast(t("auth_profile_error"), "error");
+    }
+    showToast(t("auth_login_success"), "success");
+    navigate(destination, { replace: true });
   };
-  const handleLogin = async () => {
-    if (!email || !password) {
-      showToast("Email and password required", "error");
+
+  const handleLogin = async (event) => {
+    event.preventDefault();
+    if (!isValidEmail(email) || !isValidPassword(password)) {
+      showToast(t("auth_invalid_credentials"), "error");
       return;
     }
+    setLoading(true);
     try {
-      const cred = await signInWithEmailAndPassword(auth, email, password);
-      showToast("Logged in successfully", "success");
-      onAuthSuccess?.(cred.user);
-    } catch (err) {
-      console.error(err);
-      showToast("Wrong email or password", "error");
+      const credential = await signInWithEmailAndPassword(auth, email.trim(), password);
+      await finishLogin(credential.user);
+    } catch {
+      showToast(t("auth_wrong_credentials"), "error");
+    } finally {
+      setLoading(false);
     }
   };
+
   const handleGoogleLogin = async () => {
+    setLoading(true);
     try {
       const result = await signInWithPopup(auth, googleProvider);
-      const user = result.user;
-      await ensureUserProfile(user);
-      showToast("Logged in with Google", "success");
-      onAuthSuccess?.(user);
-    } catch (err) {
-      console.error(err);
-      showToast("Google login failed. Please try again.", "error");
+      await finishLogin(result.user);
+    } catch {
+      showToast(t("auth_google_error"), "error");
+    } finally {
+      setLoading(false);
     }
   };
+
   return (
     <div className="login-page">
       <div className="login-card">
         <div className="login-header">
-          <h1 className="login-title">Welcome back to Speedo</h1>
-          <p className="login-subtitle">
-            Sign in to manage your rides, track trips, and stay updated in Solapur.
-          </p>
+          <h1 className="login-title">{t("auth_title")}</h1>
+          <p className="login-subtitle">{t("auth_subtitle")}</p>
         </div>
-        <div className="login-form">
+
+        <form className="login-form" onSubmit={handleLogin}>
           <label className="login-label">
-            Email
+            {t("auth_email")}
             <input
               className="login-input"
-              placeholder="you@example.com"
+              placeholder={t("auth_email_placeholder")}
               value={email}
-              onChange={(e) => setEmail(e.target.value)}
+              onChange={(event) => setEmail(event.target.value)}
               type="email"
+              autoComplete="email"
+              required
             />
           </label>
 
           <label className="login-label">
-            Password
+            {t("auth_password")}
             <input
               className="login-input"
-              placeholder="••••••••"
+              placeholder={t("auth_password_placeholder")}
               type="password"
               value={password}
-              onChange={(e) => setPassword(e.target.value)}
+              onChange={(event) => setPassword(event.target.value)}
+              autoComplete="current-password"
+              minLength={8}
+              required
             />
           </label>
 
-          <button className="login-btn-primary" onClick={handleLogin}>
-            Login
+          <button className="login-btn-primary" type="submit" disabled={loading}>
+            {loading ? t("auth_logging_in") : t("auth_login")}
           </button>
+        </form>
 
-          <div className="login-divider">
-            <span className="login-divider-line" />
-            <span className="login-divider-text">or</span>
-            <span className="login-divider-line" />
-          </div>
-
-          <button className="login-btn-google" onClick={handleGoogleLogin}>
-            <span className="login-google-icon" />
-            <span><i className="ri-google-fill"></i> Continue with Google</span>
-          </button>
+        <div className="login-divider">
+          <span className="login-divider-line" />
+          <span className="login-divider-text">{t("auth_or")}</span>
+          <span className="login-divider-line" />
         </div>
+
+        <button
+          className="login-btn-google"
+          onClick={handleGoogleLogin}
+          type="button"
+          disabled={loading}
+        >
+          <span><i className="ri-google-fill" aria-hidden="true"></i> {t("auth_google")}</span>
+        </button>
       </div>
     </div>
   );
 }
-export default LoginPage;

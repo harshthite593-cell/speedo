@@ -1,162 +1,104 @@
-// src/components/Slots.jsx
-import { useContext, useEffect, useState } from "react";
-import { useLocation, useNavigate } from "react-router-dom";
-import { getSlots, addSlot } from "./Firebase";
+import { useEffect, useState } from "react";
+import { useParams } from "react-router-dom";
+import { addSlot, getSlots } from "./services/parking";
+import { useToast } from "./ToastContext";
+import { useLanguage } from "./LanguageContext";
+import { createT } from "./i18n";
 
-const Slots = () => {
-  const { state } = useLocation();
-  const parkingId = state?.parkingContextId;
-  const navigate = useNavigate();
-  
-  const [slots, setSlots] = useState({
-    inputValue: "",
-    slotsData: [],
-    sortedData: [],
-  });
-
-  const { theme } = useContext(Theme);
-
-  // Load slots from Firebase
-  async function loadSlots() {
-    if (!parkingId) return;
-    try {
-      const data = await getSlots(parkingId);
-      setSlots((prev) => ({
-        ...prev,
-        slotsData: data,
-        sortedData: data,
-      }));
-    } catch (e) {
-      console.error("Loading slots from Firebase error:", e);
-    }
-  }
+export default function Slots() {
+  const { parkingId } = useParams();
+  const { showToast } = useToast();
+  const { language } = useLanguage();
+  const t = createT(language);
+  const [slots, setSlots] = useState([]);
+  const [slotNumber, setSlotNumber] = useState("");
+  const [loading, setLoading] = useState(true);
+  const [submitting, setSubmitting] = useState(false);
 
   useEffect(() => {
-    if (!parkingId) {
-      alert("No parking location selected!");
-      navigate(-1);
-    } else {
-      loadSlots();
-    }
-  }, [parkingId]);
+    if (!parkingId) return undefined;
+    let cancelled = false;
+    setLoading(true);
+    getSlots(parkingId)
+      .then((items) => {
+        if (!cancelled) setSlots(items);
+      })
+      .catch(() => {
+        if (!cancelled) showToast(t("admin_slots_load_error"), "error");
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [parkingId, showToast, t]);
 
-  // Add slot
-  async function handleAddSlots() {
+  const handleAddSlot = async (event) => {
+    event.preventDefault();
+    if (!slotNumber.trim()) return;
+    setSubmitting(true);
     try {
-      if (!slots.inputValue) return;
-
-      const inputValueRegex = /^[a-zA-Z][0-9]$/;
-      const slotNumber =
-        slots.inputValue[0].toUpperCase() + slots.inputValue.slice(1);
-
-      if (
-        inputValueRegex.test(slots.inputValue) &&
-        !slots.slotsData.find((v) => v.slotNumber === slotNumber)
-      ) {
-        const newItem = { slotNumber, status: "vacant", parkingId };
-        await addSlot(newItem);
-        await loadSlots();
-        setSlots((prev) => ({ ...prev, inputValue: "" }));
-      } else {
-        alert(
-          "The Slot number is already present or incorrect (one character + one number, e.g., D1)"
-        );
-      }
-    } catch (error) {
-      console.error("Adding slots - Error -", error);
+      const slot = await addSlot({ parkingId, slotNumber });
+      setSlots((current) =>
+        [...current, slot].sort((a, b) => String(a.slotNumber).localeCompare(String(b.slotNumber)))
+      );
+      setSlotNumber("");
+      showToast(t("admin_slot_added"), "success");
+    } catch {
+      showToast(t("admin_slot_add_error"), "error");
+    } finally {
+      setSubmitting(false);
     }
-  }
-
-  // Sorting
-  async function handleSorting(filter) {
-    if (filter === "vacant") {
-      const values = slots.slotsData.filter((v) => v.status === "vacant");
-      setSlots((prev) => ({ ...prev, sortedData: values }));
-    } else if (filter === "occupied") {
-      const values = slots.slotsData.filter((v) => v.status === "occupied");
-      setSlots((prev) => ({ ...prev, sortedData: values }));
-    } else {
-      // all
-      await loadSlots();
-    }
-  }
+  };
 
   return (
-    <div
-      className={`space-y-6 font-semibold py-6 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 animate-slide-up ${
-        theme === "dark"
-          ? "bg-gray-900  text-white"
-          : "bg-gray-100 text-black"
-      }`}
-    >
-      <div className="flex flex-col sm:flex-row sm:justify-between sm:items-center gap-4">
-        <h2 className="text-2xl font-bold">Parking Slots</h2>
-        <div className="flex gap-2">
-          <select
-            className={`px-3 py-2 border border-gray-300 rounded-lg cursor-pointer ${
-              theme === "dark"
-                ? "bg-gray-900 text-white"
-                : "bg-gray-100 text-black"
-            }`}
-            onChange={(e) => handleSorting(e.target.value)}
-          >
-            <option value="">All Slots</option>
-            <option value="vacant">Vacant</option>
-            <option value="occupied">Occupied</option>
-          </select>
+    <div className="admin-panel">
+      <div className="admin-panel-header">
+        <div>
+          <h1 className="admin-title">{t("admin_slots_title")}</h1>
+          <p className="admin-subtitle">
+            {t("admin_slots_subtitle", { parkingId })}
+          </p>
         </div>
       </div>
 
-      <div className="flex shrink-0 space-x-7 flex-wrap">
-        {slots.sortedData.length > 0 ? (
-          slots.sortedData.map((value) => (
+      <form className="admin-actions" onSubmit={handleAddSlot}>
+        <input
+          className="admin-input"
+          style={{ maxWidth: 260 }}
+          value={slotNumber}
+          onChange={(event) => setSlotNumber(event.target.value)}
+          placeholder={t("admin_slot_number_placeholder")}
+          aria-label={t("admin_slot_number")}
+          required
+        />
+        <button className="admin-btn" type="submit" disabled={submitting}>
+          {submitting ? t("admin_adding_slot") : t("admin_add_slot")}
+        </button>
+      </form>
+
+      {loading ? (
+        <div className="admin-empty">{t("admin_slots_loading")}</div>
+      ) : slots.length === 0 ? (
+        <div className="admin-empty">{t("admin_slots_empty")}</div>
+      ) : (
+        <div className="slot-list">
+          {slots.map((slot) => (
             <div
-              key={value.id}
-              className={`p-4 rounded-lg border-2 text-center shrink-0 w-40 mt-3 transition-colors ${
-                value.status === "occupied"
-                  ? "bg-red-50 border-red-300 text-red-800"
-                  : "bg-green-50 border-green-300 text-green-800"
-              }`}
+              key={slot.id}
+              className={`slot-card ${slot.status === "occupied" ? "slot-card--occupied" : "slot-card--vacant"}`}
             >
-              <ParkingCircle className="h-8 w-8 mx-auto mb-2" />
-              <p className="font-bold text-lg">{value.slotNumber}</p>
-              <p className="text-sm capitalize">{value.status}</p>
+              {slot.slotNumber}
+              <div style={{ fontSize: 12, marginTop: 6 }}>
+                {slot.status === "occupied"
+                  ? t("dashboard_status_occupied")
+                  : t("dashboard_status_free")}
+              </div>
             </div>
-          ))
-        ) : (
-          <h1 className="text-center w-full text-2xl text-red-600">
-            No Slots to show. Add a Slot
-          </h1>
-        )}
-      </div>
-
-      {/* Add Slot Form */}
-      <div className="border rounded-lg shadow p-6">
-        <h3 className="text-lg font-semibold mb-4">Add New Slot</h3>
-        <div className="flex flex-col sm:flex-row gap-4">
-          <input
-            type="text"
-            placeholder="Slot Number (e.g., D1)"
-            className={`flex-1 px-3 py-2 border border-gray-300 rounded-lg outline-0 ${
-              theme === "dark"
-                ? "bg-gray-900 placeholder:text-gray-400  text-white"
-                : "bg-gray-100 text-black placeholder:text-gray-400"
-            }`}
-            value={slots.inputValue}
-            onChange={(e) =>
-              setSlots((prev) => ({ ...prev, inputValue: e.target.value }))
-            }
-          />
-          <button
-            className="bg-green-600 px-6 py-2 rounded-lg hover:bg-green-700 transition-colors text-white"
-            onClick={handleAddSlots}
-          >
-            Add Slot
-          </button>
+          ))}
         </div>
-      </div>
+      )}
     </div>
   );
-};
-
-export default Slots;
+}

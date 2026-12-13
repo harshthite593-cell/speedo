@@ -1,30 +1,31 @@
-// src/components/ThreeSecondAd.jsx
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
 import "./threeSecondAd.css";
+import { useLanguage } from "./LanguageContext";
+import { createT } from "./i18n";
 
-function ThreeSecondAd({ onClose }) {
+export default function ThreeSecondAd({ onClose }) {
+  const { language } = useLanguage();
+  const t = createT(language);
+  const onCloseRef = useRef(onClose);
+
   useEffect(() => {
-    console.log("ThreeSecondAd mounted");
-    const id = setTimeout(() => {
-      console.log("ThreeSecondAd auto-close");
-      onClose?.();
-    }, 3000);
-    return () => clearTimeout(id);
+    onCloseRef.current = onClose;
   }, [onClose]);
 
+  useEffect(() => {
+    const timer = setTimeout(() => onCloseRef.current?.(), 3000);
+    return () => clearTimeout(timer);
+  }, []);
+
   return (
-    <div className="ad-backdrop">
+    <div className="ad-backdrop" role="dialog" aria-modal="true" aria-label={t("ad_title")}>
       <div className="ad-modal">
-        <h3 className="ad-title">Ad: How this app earns</h3>
-        <p className="ad-text">
-          We show a short message when rides are created to support the platform.
-        </p>
+        <h3 className="ad-title">{t("ad_title")}</h3>
+        <p className="ad-text">{t("ad_text")}</p>
         <button className="ad-close-btn" onClick={onClose}>
-          Close now
+          {t("ad_close")}
         </button>
       </div>
     </div>
   );
 }
-
-export default ThreeSecondAd;

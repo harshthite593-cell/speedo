@@ -1,3 +1,21 @@
+# Dependencies
+node_modules/
+
+# Build output
+dist/
+build/
+coverage/
+.firebase/
+
+# Environment and credentials
+.env
+.env.*
+!.env.example
+!backend/.env.example
+*.pem
+*.p12
+service-account*.json
+
 # Logs
 logs
 *.log
@@ -6,13 +24,11 @@ yarn-debug.log*
 yarn-error.log*
 pnpm-debug.log*
 lerna-debug.log*
+firebase-debug.log*
+firestore-debug.log*
+database-debug.log*
 
-node_modules
-dist
-dist-ssr
-*.local
-
-# Editor directories and files
+# Editor / OS
 .vscode/*
 !.vscode/extensions.json
 .idea

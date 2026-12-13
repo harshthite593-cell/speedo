@@ -1,29 +1,40 @@
-// src/ThemeContext.jsx
-import { createContext, useContext, useEffect, useState } from "react";
+import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
 
 const ThemeContext = createContext({
   theme: "light",
   setTheme: () => {},
 });
 
-export const ThemeProvider = ({ children }) => {
-  const [theme, setTheme] = useState("light");
-
-  useEffect(() => {
+function readSavedTheme() {
+  try {
     const saved = localStorage.getItem("speedo_theme");
-    if (saved === "light" || saved === "dark") setTheme(saved);
+    return saved === "light" || saved === "dark" ? saved : "light";
+  } catch {
+    return "light";
+  }
+}
+
+export const ThemeProvider = ({ children }) => {
+  const [theme, setThemeState] = useState(readSavedTheme);
+
+  const setTheme = useCallback((nextTheme) => {
+    if (nextTheme === "light" || nextTheme === "dark") {
+      setThemeState(nextTheme);
+    }
   }, []);
 
   useEffect(() => {
     document.documentElement.setAttribute("data-theme", theme);
-    localStorage.setItem("speedo_theme", theme);
+    try {
+      localStorage.setItem("speedo_theme", theme);
+    } catch {
+      // Storage can be unavailable; the in-memory theme still works.
+    }
   }, [theme]);
 
-  return (
-    <ThemeContext.Provider value={{ theme, setTheme }}>
-      {children}
-    </ThemeContext.Provider>
-  );
+  const value = useMemo(() => ({ theme, setTheme }), [theme, setTheme]);
+
+  return <ThemeContext.Provider value={value}>{children}</ThemeContext.Provider>;
 };
 
 export const useTheme = () => useContext(ThemeContext);

@@ -1,0 +1,322 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signedIn() {
+      return request.auth != null;
+    }
+
+    function uid() {
+      return request.auth.uid;
+    }
+
+    function tokenRoles() {
+      return request.auth.token.get('roles', []);
+    }
+
+    function tokenRole() {
+      return request.auth.token.get('role', '');
+    }
+
+    function hasRole(role) {
+      return signedIn() && (
+        role in tokenRoles() ||
+        tokenRole() == role ||
+        request.auth.token.get(role, false) == true ||
+        tokenRole() == 'admin' ||
+        'admin' in tokenRoles() ||
+        request.auth.token.get('admin', false) == true
+      );
+    }
+
+    function isAdmin() {
+      return hasRole('admin');
+    }
+
+    function isPolice() {
+      return hasRole('police') || isAdmin();
+    }
+
+    function isParkingAdmin() {
+      return hasRole('parkingAdmin') || isAdmin();
+    }
+
+    function isOwner(userId) {
+      return signedIn() && uid() == userId;
+    }
+
+    function isText(value, minimum, maximum) {
+      return value is string && value.size() >= minimum && value.size() <= maximum;
+    }
+
+    function isNumberBetween(value, minimum, maximum) {
+      return value is number && value >= minimum && value <= maximum;
+    }
+
+    function oneOf(value, allowed) {
+      return value in allowed;
+    }
+
+    function userDoc(userId) {
+      return /databases/$(database)/documents/users/$(userId);
+    }
+
+    function routeDoc(routeId) {
+      return /databases/$(database)/documents/routes/$(routeId);
+    }
+
+    function verifiedRider(userId) {
+      return exists(userDoc(userId)) &&
+        get(userDoc(userId)).data.get('riderVerificationStatus', 'none') == 'verified';
+    }
+
+    function validUser(data) {
+      return isText(data.name, 1, 120) &&
+        isText(data.email, 3, 254) &&
+        isText(data.get('phone', ''), 0, 20) &&
+        isText(data.get('vehicleRegNo', ''), 0, 24) &&
+        isText(data.get('gender', ''), 0, 32) &&
+        isText(data.get('licenceImageUrl', ''), 0, 2048) &&
+        oneOf(data.get('riderVerificationStatus', 'none'), ['none', 'pending', 'verified', 'rejected']) &&
+        isNumberBetween(data.get('ratingAvg', 0), 0, 5) &&
+        isNumberBetween(data.get('ratingCount', 0), 0, 1000000) &&
+        data.createdAt is timestamp;
+    }
+
+    function validPublicProfile(data) {
+      return isText(data.name, 1, 120) &&
+        isText(data.get('vehicleRegNo', ''), 0, 24) &&
+        oneOf(data.get('riderVerificationStatus', 'none'), ['none', 'pending', 'verified', 'rejected']) &&
+        isNumberBetween(data.get('ratingAvg', 0), 0, 5) &&
+        isNumberBetween(data.get('ratingCount', 0), 0, 1000000) &&
+        !data.keys().hasAny(['email', 'phone', 'gender', 'licenceImageUrl']) &&
+        data.createdAt is timestamp;
+    }
+
+    function validRoute(data) {
+      return data.riderId == uid() &&
+        isText(data.riderName, 1, 254) &&
+        isText(data.startArea, 1, 160) &&
+        isText(data.endArea, 1, 160) &&
+        data.timeWindowStart is timestamp &&
+        data.timeWindowEnd is timestamp &&
+        data.timeWindowEnd > data.timeWindowStart &&
+        isNumberBetween(data.seatsAvailable, 1, 10) &&
+        isNumberBetween(data.charge, 0, 10000) &&
+        data.status == 'active' &&
+        data.createdAt is timestamp;
+    }
+
+    function validRouteUpdate() {
+      return request.resource.data.diff(resource.data).affectedKeys()
+          .hasOnly(['seatsAvailable', 'status', 'updatedAt']) &&
+        isNumberBetween(request.resource.data.seatsAvailable, 0, resource.data.seatsAvailable) &&
+        oneOf(request.resource.data.status, ['active', 'full', 'cancelled']);
+    }
+
+    function routeAllowsRequest(data) {
+      return exists(routeDoc(data.routeId)) &&
+        get(routeDoc(data.routeId)).data.riderId == data.riderId &&
+        get(routeDoc(data.routeId)).data.status == 'active' &&
+        get(routeDoc(data.routeId)).data.seatsAvailable > 0;
+    }
+
+    function validRequestCreate(data) {
+      return data.keys().hasOnly([
+          'routeId', 'riderId', 'passengerId', 'status', 'desiredTime',
+          'createdAt', 'updatedAt'
+        ]) &&
+        isText(data.routeId, 1, 128) &&
+        isText(data.riderId, 1, 128) &&
+        data.passengerId == uid() &&
+        data.status == 'pending' &&
+        data.desiredTime is timestamp &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp &&
+        routeAllowsRequest(data);
+    }
+
+    function validStatusTransition() {
+      return (
+        resource.data.status == 'pending' &&
+          oneOf(request.resource.data.status, ['accepted', 'rejected'])
+      ) || (
+        resource.data.status == 'accepted' &&
+          request.resource.data.status == 'in_progress'
+      ) || (
+        resource.data.status == 'in_progress' &&
+          request.resource.data.status == 'completed'
+      );
+    }
+
+    function validRiderRequestUpdate() {
+      return request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+          'status', 'riderName', 'riderPhone', 'vehicleRegNo', 'riderRatingAvg',
+          'charge', 'acceptedAt', 'rejectedAt', 'startedAt', 'endedAt', 'updatedAt'
+        ]) &&
+        oneOf(request.resource.data.status, ['accepted', 'rejected', 'in_progress', 'completed']) &&
+        validStatusTransition();
+    }
+
+    function validPassengerRequestUpdate() {
+      return request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+          'status', 'startedAt', 'endedAt', 'updatedAt'
+        ]) &&
+        oneOf(request.resource.data.status, ['in_progress', 'completed']) &&
+        validStatusTransition();
+    }
+
+    function validTrafficUpdate(data) {
+      return data.keys().hasOnly([
+          'message', 'place', 'hotspot', 'reason', 'durationMinutes',
+          'createdAt', 'expiresAt', 'createdBy'
+        ]) &&
+        isText(data.message, 1, 1000) &&
+        isText(data.place, 1, 160) &&
+        isText(data.hotspot, 1, 160) &&
+        oneOf(data.reason, [
+          'accident', 'vehicle_jam', 'roadwork', 'public_function',
+          'weather_disaster', 'checkpoint', 'other'
+        ]) &&
+        isNumberBetween(data.durationMinutes, 1, 1440) &&
+        data.createdAt is timestamp &&
+        data.expiresAt is timestamp &&
+        isText(data.createdBy, 1, 128);
+    }
+
+    function validContactReport(data) {
+      return data.keys().hasOnly([
+          'name', 'email', 'type', 'message', 'language', 'userUid', 'createdAt'
+        ]) &&
+        isText(data.name, 1, 120) &&
+        isText(data.get('email', ''), 0, 254) &&
+        oneOf(data.type, ['traffic', 'parking', 'feedback', 'issue']) &&
+        isText(data.message, 1, 2000) &&
+        isText(data.language, 2, 8) &&
+        data.userUid == uid() &&
+        data.createdAt is timestamp;
+    }
+
+    function validSlot(data) {
+      return isText(data.parkingId, 1, 160) &&
+        isText(data.slotNumber, 1, 16) &&
+        oneOf(data.status, ['vacant', 'occupied']) &&
+        isText(data.get('currentVehicleId', ''), 0, 128) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function validVehicle(data) {
+      return isText(data.parkingId, 1, 160) &&
+        isText(data.vehicleNumber, 4, 24) &&
+        isText(data.ownerName, 1, 120) &&
+        isText(data.selectedSlot, 1, 16) &&
+        oneOf(data.status, ['parked', 'left']) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    match /users/{userId} {
+      allow read: if isOwner(userId) || isPolice() || isAdmin();
+      allow create: if isOwner(userId) && validUser(request.resource.data);
+      allow update: if isOwner(userId) &&
+        request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+          'name', 'phone', 'vehicleRegNo', 'gender', 'licenceImageUrl', 'updatedAt'
+        ]) &&
+        validUser(request.resource.data);
+      allow update: if (isPolice() || isAdmin()) &&
+        request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+          'riderVerificationStatus', 'riderVerifiedAt', 'riderVerifiedBy'
+        ]) &&
+        oneOf(request.resource.data.riderVerificationStatus, ['none', 'pending', 'verified', 'rejected']);
+      allow delete: if false;
+    }
+
+    match /riderProfiles/{userId} {
+      allow read: if true;
+      allow create, update: if (isOwner(userId) || isPolice() || isAdmin()) &&
+        validPublicProfile(request.resource.data);
+      allow delete: if false;
+    }
+
+    match /routes/{routeId} {
+      allow read: if true;
+      allow create: if verifiedRider(uid()) && validRoute(request.resource.data);
+      allow update: if resource.data.riderId == uid() && validRouteUpdate();
+      allow delete: if false;
+    }
+
+    match /rideRequests/{requestId} {
+      allow read: if signedIn() &&
+        (resource.data.passengerId == uid() || resource.data.riderId == uid() || isPolice());
+      allow create: if validRequestCreate(request.resource.data);
+      allow update: if resource.data.riderId == uid() && validRiderRequestUpdate();
+      allow update: if resource.data.passengerId == uid() && validPassengerRequestUpdate();
+      allow delete: if false;
+    }
+
+    match /rideRequestLocks/{lockId} {
+      allow get: if signedIn() && (
+        !exists(/databases/$(database)/documents/rideRequestLocks/$(lockId)) ||
+        resource.data.passengerId == uid() ||
+        isPolice()
+      );
+      allow list: if isPolice();
+      allow create, update: if signedIn() &&
+        request.resource.data.keys().hasOnly([
+          'routeId', 'passengerId', 'activeRequestId', 'updatedAt'
+        ]) &&
+        isText(request.resource.data.routeId, 1, 128) &&
+        request.resource.data.passengerId == uid() &&
+        isText(request.resource.data.activeRequestId, 0, 128) &&
+        request.resource.data.updatedAt is timestamp;
+      allow delete: if false;
+    }
+
+    match /ratings/{ratingId} {
+      allow read: if signedIn() &&
+        (resource.data.passengerId == uid() || resource.data.riderId == uid() || isPolice());
+      allow create, update, delete: if false;
+    }
+
+    match /trafficUpdates/{updateId} {
+      allow read: if true;
+      allow create: if (isPolice() || isAdmin()) && validTrafficUpdate(request.resource.data);
+      allow update, delete: if false;
+    }
+
+    match /contactReports/{reportId} {
+      allow read: if signedIn() &&
+        (resource.data.userUid == uid() || isPolice() || isAdmin());
+      allow create: if signedIn() && validContactReport(request.resource.data);
+      allow update, delete: if false;
+    }
+
+    match /slots/{slotId} {
+      allow read: if signedIn();
+      allow create, update: if isParkingAdmin() && validSlot(request.resource.data);
+      allow delete: if isParkingAdmin();
+    }
+
+    match /vehicles/{vehicleId} {
+      allow read: if signedIn();
+      allow create, update: if isParkingAdmin() && validVehicle(request.resource.data);
+      allow delete: if isParkingAdmin();
+    }
+
+    match /parkingLots/{locationId} {
+      allow read: if true;
+      allow create, update, delete: if isParkingAdmin();
+    }
+
+    match /parkingSlotCounts/{locationId} {
+      allow read: if true;
+      allow create, update, delete: if isParkingAdmin();
+    }
+
+    match /parkingLocations/{locationId} {
+      allow read: if true;
+      allow create, update, delete: if isParkingAdmin();
+    }
+  }
+}

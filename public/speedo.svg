@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="Speedo">
+  <rect width="64" height="64" rx="14" fill="#1d4ed8"/>
+  <circle cx="19" cy="43" r="9" fill="none" stroke="#fff" stroke-width="4"/>
+  <circle cx="45" cy="43" r="9" fill="none" stroke="#fff" stroke-width="4"/>
+  <path d="M19 43 29 25h10l7 18M29 25l-4-7h8M39 25l6 18" fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M14 19h13l-4 7" fill="none" stroke="#bfdbfe" stroke-width="3" stroke-linecap="round"/>
+</svg>

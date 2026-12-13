@@ -1,0 +1,49 @@
+rules_version = '2';
+
+service firebase.storage {
+  match /b/{bucket}/o {
+    function signedIn() {
+      return request.auth != null;
+    }
+
+    function tokenRoles() {
+      return request.auth.token.get('roles', []);
+    }
+
+    function tokenRole() {
+      return request.auth.token.get('role', '');
+    }
+
+    function isAdmin() {
+      return signedIn() && (
+        tokenRole() == 'admin' ||
+        'admin' in tokenRoles() ||
+        request.auth.token.get('admin', false) == true
+      );
+    }
+
+    function isPolice() {
+      return signedIn() && (
+        tokenRole() == 'police' ||
+        'police' in tokenRoles() ||
+        request.auth.token.get('police', false) == true ||
+        isAdmin()
+      );
+    }
+
+    match /licenses/{userId}/{fileName} {
+      allow read: if signedIn() &&
+        (request.auth.uid == userId || isPolice() || isAdmin());
+      allow create, update: if signedIn() &&
+        request.auth.uid == userId &&
+        fileName.matches('^license\\.[A-Za-z0-9]+$') &&
+        request.resource.size <= 5 * 1024 * 1024 &&
+        request.resource.contentType.matches('image/.*|application/pdf');
+      allow delete: if signedIn() && request.auth.uid == userId;
+    }
+
+    match /{allPaths=**} {
+      allow read, write: if false;
+    }
+  }
+}

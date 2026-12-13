@@ -1,48 +1,318 @@
 // backend/server.cjs
+const path = require("node:path");
+const fs = require("node:fs");
 const express = require("express");
-const fetch = require("node-fetch");
 const dotenv = require("dotenv");
+const helmet = require("helmet");
+const { rateLimit } = require("express-rate-limit");
+const {
+  applicationDefault,
+  getApps,
+  initializeApp,
+} = require("firebase-admin/app");
+const { getAuth } = require("firebase-admin/auth");
+const { FieldValue, getFirestore } = require("firebase-admin/firestore");
 
-dotenv.config();
+dotenv.config({ path: path.join(__dirname, ".env") });
 
 const app = express();
-app.use(express.json());
+const PORT = Number(process.env.PORT) || 5000;
+const DIST_DIR = path.resolve(__dirname, "../dist");
+const DEFAULT_CENTER = [17.6599, 75.9064];
+const PARKING_CACHE_TTL_MS = 5 * 60 * 1000;
+const parkingCache = new Map();
 
-app.post("/api/speedo-ai-text", async (req, res) => {
-  const { message } = req.body;
+class HttpError extends Error {
+  constructor(status, message) {
+    super(message);
+    this.status = status;
+  }
+}
+
+function getAdminServices() {
+  if (getApps().length === 0) {
+    initializeApp({
+      credential: applicationDefault(),
+      projectId: process.env.FIREBASE_PROJECT_ID || undefined,
+    });
+  }
+
+  return {
+    auth: getAuth(),
+    firestore: getFirestore(),
+  };
+}
+
+function looksLikeCredentialError(error) {
+  const code = String(error?.code || "");
+  const message = String(error?.message || "");
+  return (
+    code.startsWith("app/") ||
+    code === "ENOENT" ||
+    /default credentials|could not load|credential/i.test(message)
+  );
+}
+
+async function requireFirebaseAuth(req, res, next) {
+  const authorization = req.get("authorization") || "";
+  const match = /^Bearer\s+(.+)$/i.exec(authorization);
+  if (!match) {
+    return res.status(401).json({ error: "Authentication required." });
+  }
 
   try {
-    const retellRes = await fetch("https://api.retell.ai/v1/llm/chat", {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        Authorization: `Bearer ${process.env.RETELL_API_KEY}`,
-      },
-      body: JSON.stringify({
-        llm_id: "llm_d87feb6dbd697706c8a128b415d7",
-        messages: [{ role: "user", content: message }],
-      }),
-    });
-
-    const data = await retellRes.json();
-    console.log("Retell response:", data);
-
-    const reply =
-      (data.choices &&
-        data.choices[0] &&
-        data.choices[0].message &&
-        data.choices[0].message.content) ||
-      data.reply ||
-      "I could not answer that.";
-
-    res.json({ reply });
-  } catch (err) {
-    console.error("Speedo AI server error:", err);
-    res
-      .status(500)
-      .json({ reply: "Speedo AI is not available right now." });
+    const { auth } = getAdminServices();
+    req.user = await auth.verifyIdToken(match[1]);
+    return next();
+  } catch (error) {
+    if (looksLikeCredentialError(error)) {
+      return res.status(503).json({ error: "Authentication service unavailable." });
+    }
+    return res.status(401).json({ error: "Invalid or expired token." });
   }
+}
+
+const apiLimiter = rateLimit({
+  windowMs: 60 * 1000,
+  limit: 30,
+  standardHeaders: "draft-7",
+  legacyHeaders: false,
 });
 
-const PORT = process.env.PORT || 5000;
-app.listen(PORT, () => console.log(`API listening on ${PORT}`));
+const parkingLimiter = rateLimit({
+  windowMs: 60 * 1000,
+  limit: 15,
+  standardHeaders: "draft-7",
+  legacyHeaders: false,
+});
+
+app.disable("x-powered-by");
+app.use(helmet({ contentSecurityPolicy: false, crossOriginEmbedderPolicy: false }));
+app.use(express.json({ limit: "16kb" }));
+app.locals.parkingCache = parkingCache;
+
+app.get("/api/health", (_req, res) => {
+  res.json({ ok: true, service: "speedo-api" });
+});
+
+app.get("/api/parking", parkingLimiter, async (_req, res) => {
+  const cacheKey = "solapur-parking";
+  const cached = parkingCache.get(cacheKey);
+  if (cached && Date.now() - cached.storedAt < PARKING_CACHE_TTL_MS) {
+    return res.json(cached.data);
+  }
+
+  const query = `
+    [out:json][timeout:25];
+    node["amenity"="parking"]
+    (around:3000, ${DEFAULT_CENTER[0]}, ${DEFAULT_CENTER[1]});
+    out body;
+  `;
+  const body = `data=${encodeURIComponent(query)}`;
+  const endpoints = (process.env.OVERPASS_ENDPOINTS ||
+    "https://overpass.kumi.systems/api/interpreter,https://overpass-api.de/api/interpreter")
+    .split(",")
+    .map((endpoint) => endpoint.trim())
+    .filter(Boolean);
+
+  for (const endpoint of endpoints) {
+    try {
+      const response = await fetch(endpoint, {
+        method: "POST",
+        headers: { "Content-Type": "application/x-www-form-urlencoded" },
+        body,
+        signal: AbortSignal.timeout(20000),
+      });
+
+      if (!response.ok) continue;
+      const data = JSON.parse(await response.text());
+      if (!data || !Array.isArray(data.elements)) continue;
+
+      parkingCache.set(cacheKey, { data, storedAt: Date.now() });
+      return res.json(data);
+    } catch (error) {
+      console.warn(`Overpass endpoint failed: ${endpoint}: ${error.message}`);
+    }
+  }
+
+  return res.status(502).json({ error: "Parking data is temporarily unavailable." });
+});
+
+app.post(
+  "/api/speedo-ai-text",
+  apiLimiter,
+  requireFirebaseAuth,
+  async (req, res) => {
+    const message = req.body?.message;
+    if (typeof message !== "string" || !message.trim() || message.length > 1000) {
+      return res.status(400).json({ error: "A message of at most 1000 characters is required." });
+    }
+    if (!process.env.RETELL_API_KEY || !process.env.RETELL_LLM_ID) {
+      return res.status(503).json({ error: "Speedo AI is not configured." });
+    }
+
+    try {
+      const retellResponse = await fetch("https://api.retell.ai/v1/llm/chat", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${process.env.RETELL_API_KEY}`,
+        },
+        body: JSON.stringify({
+          llm_id: process.env.RETELL_LLM_ID,
+          messages: [{ role: "user", content: message.trim() }],
+        }),
+        signal: AbortSignal.timeout(15000),
+      });
+
+      if (!retellResponse.ok) {
+        return res.status(502).json({ error: "Speedo AI is temporarily unavailable." });
+      }
+
+      const data = await retellResponse.json();
+      const reply =
+        data?.choices?.[0]?.message?.content ||
+        data?.reply ||
+        "I could not answer that.";
+
+      return res.json({ reply: String(reply).slice(0, 4000) });
+    } catch (error) {
+      console.error(`Retell request failed: ${error.message}`);
+      return res.status(502).json({ error: "Speedo AI is temporarily unavailable." });
+    }
+  }
+);
+
+app.post(
+  "/api/ratings",
+  apiLimiter,
+  requireFirebaseAuth,
+  async (req, res) => {
+    const { requestId, rating } = req.body || {};
+    const passengerId = req.user?.uid;
+    const numericRating = Number(rating);
+
+    if (
+      typeof requestId !== "string" ||
+      !/^[A-Za-z0-9_-]{1,128}$/.test(requestId) ||
+      !Number.isFinite(numericRating) ||
+      numericRating < 1 ||
+      numericRating > 5
+    ) {
+      return res.status(400).json({ error: "A valid requestId and rating from 1 to 5 are required." });
+    }
+
+    try {
+      const { firestore } = getAdminServices();
+      const result = await firestore.runTransaction(async (transaction) => {
+        const ratingRef = firestore
+          .collection("ratings")
+          .doc(`${requestId}_${passengerId}`);
+        const requestRef = firestore.collection("rideRequests").doc(requestId);
+        const [ratingSnap, requestSnap] = await Promise.all([
+          transaction.get(ratingRef),
+          transaction.get(requestRef),
+        ]);
+
+        if (ratingSnap.exists) {
+          throw new HttpError(409, "This ride has already been rated.");
+        }
+        if (!requestSnap.exists) {
+          throw new HttpError(404, "Ride request not found.");
+        }
+
+        const ride = requestSnap.data();
+        if (ride.passengerId !== passengerId) {
+          throw new HttpError(403, "Only the passenger on this ride can rate it.");
+        }
+        if (ride.status !== "completed") {
+          throw new HttpError(409, "Only completed rides can be rated.");
+        }
+
+        const riderId = ride.riderId;
+        if (!riderId) throw new HttpError(409, "Rider information is missing.");
+
+        const userRef = firestore.collection("users").doc(riderId);
+        const profileRef = firestore.collection("riderProfiles").doc(riderId);
+        const [userSnap, profileSnap] = await Promise.all([
+          transaction.get(userRef),
+          transaction.get(profileRef),
+        ]);
+        const userData = userSnap.data() || {};
+        const previousAverage = Number(userData.ratingAvg || 0);
+        const previousCount = Number(userData.ratingCount || 0);
+        const nextCount = previousCount + 1;
+        const nextAverage =
+          (previousAverage * previousCount + numericRating) / nextCount;
+
+        transaction.set(ratingRef, {
+          requestId,
+          passengerId,
+          riderId,
+          rating: numericRating,
+          createdAt: FieldValue.serverTimestamp(),
+        });
+        transaction.update(userRef, {
+          ratingAvg: nextAverage,
+          ratingCount: nextCount,
+          lastRatedAt: FieldValue.serverTimestamp(),
+        });
+
+        if (profileSnap.exists) {
+          transaction.update(profileRef, {
+            ratingAvg: nextAverage,
+            ratingCount: nextCount,
+          });
+        } else {
+          transaction.set(profileRef, {
+            name: userData.name || "Rider",
+            vehicleRegNo: userData.vehicleRegNo || "",
+            riderVerificationStatus: userData.riderVerificationStatus || "none",
+            ratingAvg: nextAverage,
+            ratingCount: nextCount,
+            createdAt: FieldValue.serverTimestamp(),
+          });
+        }
+
+        return { riderId, ratingAvg: nextAverage, ratingCount: nextCount };
+      });
+
+      return res.json({ ok: true, ...result });
+    } catch (error) {
+      if (error instanceof HttpError) {
+        return res.status(error.status).json({ error: error.message });
+      }
+      if (looksLikeCredentialError(error)) {
+        return res.status(503).json({ error: "Rating service is unavailable." });
+      }
+      console.error(`Rating transaction failed: ${error.message}`);
+      return res.status(500).json({ error: "Unable to save rating." });
+    }
+  }
+);
+
+if (fs.existsSync(DIST_DIR)) {
+  app.use(express.static(DIST_DIR, { index: false, maxAge: "1h" }));
+}
+
+app.use((req, res) => {
+  if (req.method === "GET" && !req.path.startsWith("/api/")) {
+    const indexFile = path.join(DIST_DIR, "index.html");
+    if (fs.existsSync(indexFile)) return res.sendFile(indexFile);
+    return res.status(404).type("text").send("Frontend build not found. Run npm run build.");
+  }
+  return res.status(404).json({ error: "Not found." });
+});
+
+app.use((error, _req, res, _next) => {
+  console.error(`Unhandled API error: ${error.message}`);
+  res.status(500).json({ error: "Internal server error." });
+});
+
+if (require.main === module) {
+  app.listen(PORT, "0.0.0.0", () => {
+    console.log(`Speedo API listening on port ${PORT}`);
+  });
+}
+
+module.exports = { app, parkingCache };

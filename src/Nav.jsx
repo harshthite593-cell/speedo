@@ -1,37 +1,50 @@
-import React from "react";
-import { NavLink, Route, Routes } from "react-router-dom";
-import Home from "./Home";
-import Login from "./AuthPage";
-import SignupPage from "./SignupPage";
-import PassengerPage from "./PassengerPage";
-import RiderPage from "./RiderPage";
-import TrafficPolicePage from "./TraficPolicePage";
+import { lazy, Suspense } from "react";
+import { NavLink, Route, Routes, useNavigate } from "react-router-dom";
 import { useLanguage } from "./LanguageContext";
 import { useTheme } from "./ThemeContext";
-import SpeedoStatsTraffic from "./SpeedoStatsTraffic";
-import ParkingPage from "./ParkingPage";
-import TrafficRoutesPage from "./TrafficRoutesPage";
-import SpeedoInfoPage from "./SpeedoInfo";
-import ContactPage from "./ContactPage";
-import PoliceRiderVerifyPage from "./PoliceRiderVerifyPage";
-import UserProfilePage from "./UserProfilePage";
-import Dashboard from "./Dashboard";
-import Slots from "./Slot";
-import Vehicles from "./Vehicles";
-import ParkingOptionsPage from "./ParkingOptionsPage";
+import { useAuth } from "./contexts/AuthContext";
+import { useToast } from "./ToastContext";
+import { createT } from "./i18n";
+import RequireAuth from "./components/RequireAuth";
+import RequireRole from "./components/RequireRole";
 
-// ✅ make sure these exist
-import Layout from "./Layout";
-import Alerts from "./Alerts";
-import Options from "./Options";
-import EmergencyPage from "./EmergencyPage";
+const NAV_HEIGHT = 64;
+
+const Home = lazy(() => import("./Home"));
+const Login = lazy(() => import("./AuthPage"));
+const SignupPage = lazy(() => import("./SignupPage"));
+const PassengerPage = lazy(() => import("./PassengerPage"));
+const RiderPage = lazy(() => import("./RiderPage"));
+const TrafficPolicePage = lazy(() => import("./TrafficPolicePage"));
+const SpeedoStatsTraffic = lazy(() => import("./SpeedoStatsTraffic"));
+const ParkingPage = lazy(() => import("./ParkingPage"));
+const TrafficRoutesPage = lazy(() => import("./TrafficRoutesPage"));
+const SpeedoInfoPage = lazy(() => import("./SpeedoInfo"));
+const ContactPage = lazy(() => import("./ContactPage"));
+const PoliceRiderVerifyPage = lazy(() => import("./PoliceRiderVerifyPage"));
+const UserProfilePage = lazy(() => import("./UserProfilePage"));
+const Dashboard = lazy(() => import("./Dashboard"));
+const Slots = lazy(() => import("./Slot"));
+const Vehicles = lazy(() => import("./Vehicles"));
+const ParkingOptionsPage = lazy(() => import("./ParkingOptionsPage"));
+const EmergencyPage = lazy(() => import("./EmergencyPage"));
+const UnauthorizedPage = lazy(() =>
+  import("./components/StatusPages").then((module) => ({
+    default: module.UnauthorizedPage,
+  }))
+);
+const NotFoundPage = lazy(() =>
+  import("./components/StatusPages").then((module) => ({
+    default: module.NotFoundPage,
+  }))
+);
 
 const linkBaseStyle = {
-  marginRight: 16,
   padding: "6px 10px",
   borderRadius: 9999,
   fontSize: 14,
   textDecoration: "none",
+  whiteSpace: "nowrap",
   transition: "background 0.2s, color 0.2s",
 };
 
@@ -41,39 +54,43 @@ const makeLinkStyle = (isActive) => ({
   background: isActive ? "#e5f0ff" : "transparent",
 });
 
-const Nav = () => {
-  const NAV_HEIGHT = 64;
+const langButtonStyle = (active) => ({
+  borderRadius: 9999,
+  border: "none",
+  padding: "4px 8px",
+  fontSize: 12,
+  cursor: "pointer",
+  background: active ? "#e5f0ff" : "transparent",
+  color: active ? "#0f172a" : "#e5f0ff",
+});
 
+export default function Nav() {
   const { language, setLanguage } = useLanguage();
   const { theme, setTheme } = useTheme();
+  const { user, signOutUser } = useAuth();
+  const { showToast } = useToast();
+  const navigate = useNavigate();
+  const t = createT(language);
 
-  const handleLanguageChange = (lang) => {
-    setLanguage(lang);
+  const handleLogout = async () => {
+    try {
+      await signOutUser();
+      showToast(t("nav_logout_success"), "success");
+      navigate("/");
+    } catch {
+      showToast(t("nav_logout_error"), "error");
+    }
   };
-
-  const handleThemeToggle = () => {
-    const next = theme === "light" ? "dark" : "light";
-    setTheme(next);
-  };
-
-  const langButtonStyle = (active) => ({
-    borderRadius: 9999,
-    border: "none",
-    padding: "4px 8px",
-    marginRight: 4,
-    fontSize: 12,
-    cursor: "pointer",
-    background: active ? "#e5f0ff" : "transparent",
-    color: active ? "#0f172a" : "#e5f0ff",
-  });
 
   return (
     <div>
       <nav
+        aria-label="Main navigation"
         style={{
           display: "flex",
           alignItems: "center",
           justifyContent: "space-between",
+          gap: 12,
           padding: "10px 24px",
           background: "#1d4ed8",
           color: "white",
@@ -84,211 +101,160 @@ const Nav = () => {
           right: 0,
           height: NAV_HEIGHT,
           zIndex: 100,
+          overflowX: "auto",
         }}
       >
-        {/* Left: logo / app name */}
-        <div style={{ display: "flex", alignItems: "center" }}>
-          <NavLink
-            to="/"
-            style={({ isActive }) => ({
-              fontSize: 18,
-              fontWeight: 700,
-              letterSpacing: 0.5,
-              color: "#e5f0ff",
-              textDecoration: "none",
-              marginRight: 24,
-              borderRadius: 9999,
-              padding: "4px 10px",
-              background: isActive ? "rgba(15,23,42,0.25)" : "transparent",
-            })}
-          >
-            <i className="ri-motorbike-line"></i> Speedo
-          </NavLink>
-        </div>
-
-        {/* Center: main navigation */}
-        <div
+        <NavLink
+          to="/"
           style={{
-            display: "flex",
-            alignItems: "center",
-            gap: 8,
+            fontSize: 18,
+            fontWeight: 700,
+            letterSpacing: 0.5,
+            color: "#e5f0ff",
+            textDecoration: "none",
+            borderRadius: 9999,
+            padding: "4px 10px",
+            whiteSpace: "nowrap",
           }}
         >
+          <i className="ri-motorbike-line" aria-hidden="true"></i> Speedo
+        </NavLink>
+
+        <div style={{ display: "flex", alignItems: "center", gap: 4 }}>
           <NavLink to="/" style={({ isActive }) => makeLinkStyle(isActive)}>
-            Home
+            {t("nav_home")}
           </NavLink>
-
-          <NavLink
-            to="/speedoinfo"
-            style={({ isActive }) => makeLinkStyle(isActive)}
-          >
-            How it works
+          <NavLink to="/speedoinfo" style={({ isActive }) => makeLinkStyle(isActive)}>
+            {t("nav_how_it_works")}
           </NavLink>
-
-          <NavLink
-            to="/trafficroutespage"
-            style={({ isActive }) => makeLinkStyle(isActive)}
-          >
-            Traffic map
+          <NavLink to="/trafficroutespage" style={({ isActive }) => makeLinkStyle(isActive)}>
+            {t("nav_traffic_map")}
           </NavLink>
-
-          <NavLink
-            to="/parkingpage"
-            style={({ isActive }) => makeLinkStyle(isActive)}
-          >
-            Parking
+          <NavLink to="/parkingpage" style={({ isActive }) => makeLinkStyle(isActive)}>
+            {t("nav_parking")}
           </NavLink>
-
-          <NavLink
-            to="/speedostatstraffic"
-            style={({ isActive }) => makeLinkStyle(isActive)}
-          >
-            Speedo stats
+          <NavLink to="/speedostatstraffic" style={({ isActive }) => makeLinkStyle(isActive)}>
+            {t("nav_speedo_stats")}
           </NavLink>
-
+          <NavLink to="/contactpage" style={({ isActive }) => makeLinkStyle(isActive)}>
+            {t("nav_contact")}
+          </NavLink>
           <NavLink
-            to="/contactpage"
-            style={({ isActive }) => makeLinkStyle(isActive)}
+            to="/traficpolicepage"
+            style={({ isActive }) => ({ ...makeLinkStyle(isActive), fontSize: 12 })}
           >
-            Contact
+            {t("nav_traffic_police")}
           </NavLink>
         </div>
 
-        {/* Right: language, theme, auth, police panel */}
-        <div
-          style={{
-            display: "flex",
-            alignItems: "center",
-            gap: 8,
-          }}
-        >
-          {/* Language selector */}
-          <div
-            style={{ display: "flex", alignItems: "center", marginRight: 8 }}
-          >
-            <button
-              style={langButtonStyle(language === "en")}
-              onClick={() => handleLanguageChange("en")}
-            >
-              EN
-            </button>
-            <button
-              style={langButtonStyle(language === "mr")}
-              onClick={() => handleLanguageChange("mr")}
-            >
-              मराठी
-            </button>
-            <button
-              style={langButtonStyle(language === "hi")}
-              onClick={() => handleLanguageChange("hi")}
-            >
-              हिन्दी
-            </button>
+        <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
+          <div style={{ display: "flex", alignItems: "center" }} aria-label={t("nav_language")}>
+            {[
+              ["en", "EN"],
+              ["mr", "मराठी"],
+              ["hi", "हिन्दी"],
+            ].map(([code, label]) => (
+              <button
+                key={code}
+                style={langButtonStyle(language === code)}
+                onClick={() => setLanguage(code)}
+                aria-pressed={language === code}
+              >
+                {label}
+              </button>
+            ))}
           </div>
 
-          {/* Theme toggle */}
           <button
-            onClick={handleThemeToggle}
+            onClick={() => setTheme(theme === "light" ? "dark" : "light")}
             style={{
               borderRadius: "9999px",
               border: "none",
               width: 32,
               height: 32,
-              display: "flex",
-              alignItems: "center",
-              justifyContent: "center",
               background: "rgba(15,23,42,0.35)",
               color: "#e5f0ff",
-              cursor: "pointer",
-              marginRight: 8,
             }}
-            title="Toggle theme"
+            title={t("nav_toggle_theme")}
+            aria-label={t("nav_toggle_theme")}
           >
             {theme === "light" ? "🌙" : "☀️"}
           </button>
 
-          {/* Traffic Police / SMC Panel link */}
-          <NavLink
-            to="/traficpolicepage"
-            style={({ isActive }) => ({
-              ...makeLinkStyle(isActive),
-              fontSize: 12,
-            })}
-          >
-            Traffic Police / SMC
-          </NavLink>
-
-          {/* Auth buttons */}
-          <NavLink
-            to="/login"
-            style={({ isActive }) => makeLinkStyle(isActive)}
-          >
-            Login
-          </NavLink>
-          <NavLink
-            to="/signuppage"
-            style={({ isActive }) => ({
-              ...makeLinkStyle(isActive),
-              marginRight: 0,
-              background: isActive ? "#e5f0ff" : "#0f172a",
-              color: isActive ? "#0f172a" : "#e5f0ff",
-            })}
-          >
-            Sign up
-          </NavLink>
+          {user ? (
+            <>
+              <NavLink to="/profile" style={({ isActive }) => makeLinkStyle(isActive)}>
+                {t("profile_nav_label")}
+              </NavLink>
+              <button
+                onClick={handleLogout}
+                style={{
+                  ...makeLinkStyle(false),
+                  border: "none",
+                  background: "#0f172a",
+                  color: "#e5f0ff",
+                }}
+              >
+                {t("nav_logout")}
+              </button>
+            </>
+          ) : (
+            <>
+              <NavLink to="/login" style={({ isActive }) => makeLinkStyle(isActive)}>
+                {t("nav_login")}
+              </NavLink>
+              <NavLink
+                to="/signuppage"
+                style={{
+                  ...linkBaseStyle,
+                  background: "#0f172a",
+                  color: "#e5f0ff",
+                }}
+              >
+                {t("nav_signup")}
+              </NavLink>
+            </>
+          )}
         </div>
       </nav>
 
-      {/* Push content below navbar */}
       <div style={{ paddingTop: NAV_HEIGHT + 16 }}>
- <Routes>
-  {/* Top-level routes */}
-  <Route path="/" element={<Home />} />
-  <Route path="/parkingpage" element={<ParkingPage />} />
-  <Route path="/contactpage" element={<ContactPage />} />
-  <Route
-    path="/speedostatstraffic"
-    element={<SpeedoStatsTraffic />}
-  />
-  <Route path="/speedoinfo" element={<SpeedoInfoPage />} />
-  <Route path="/trafficroutespage" element={<TrafficRoutesPage />} />
-  <Route path="/traficpolicepage" element={<TrafficPolicePage />} />
-  <Route path="/login" element={<Login />} />
-  <Route path="/signuppage" element={<SignupPage />} />
-  <Route path="/riderpage" element={<RiderPage />} />
-  <Route path="/passengerpage" element={<PassengerPage />} />
-  <Route path="/police-riders" element={<PoliceRiderVerifyPage />} />
-  <Route path="/profile" element={<UserProfilePage />} />
-  <Route path="/dashboard/:id" element={<Dashboard />} />
-    <Route path="emergency" element={<EmergencyPage />} />
+        <Suspense fallback={<div className="status-page">{t("common_loading")}</div>}>
+          <Routes>
+            <Route path="/" element={<Home />} />
+            <Route path="/parkingpage" element={<ParkingPage />} />
+            <Route path="/contactpage" element={<ContactPage />} />
+            <Route path="/speedostatstraffic" element={<SpeedoStatsTraffic />} />
+            <Route path="/speedoinfo" element={<SpeedoInfoPage />} />
+            <Route path="/trafficroutespage" element={<TrafficRoutesPage />} />
+            <Route path="/login" element={<Login />} />
+            <Route path="/signuppage" element={<SignupPage />} />
+            <Route path="/unauthorized" element={<UnauthorizedPage />} />
 
-  {/* ✅ Parking options page – keep it here, NOT inside /parking */}
-  <Route
-    path="/parking-options/:hotspot"
-    element={<ParkingOptionsPage />}
-  />
+            <Route element={<RequireAuth />}>
+              <Route path="/riderpage" element={<RiderPage />} />
+              <Route path="/passengerpage" element={<PassengerPage />} />
+              <Route path="/profile" element={<UserProfilePage />} />
+              <Route path="/emergency" element={<EmergencyPage />} />
+              <Route path="/dashboard/:parkingId" element={<Dashboard />} />
+              <Route path="/parking-options/:hotspot" element={<ParkingOptionsPage />} />
+            </Route>
 
-  {/* Nested layout for parking-related routes */}
-  <Route path="/parking" element={<Layout />}>
-    <Route index element={<ParkingPage />} />
-    <Route path="parking" element={<ParkingPage />} />
+            <Route element={<RequireRole roles={["police"]} />}>
+              <Route path="/traficpolicepage" element={<TrafficPolicePage />} />
+              <Route path="/traffic-police" element={<TrafficPolicePage />} />
+              <Route path="/police-riders" element={<PoliceRiderVerifyPage />} />
+            </Route>
 
-    <Route path="parking-admin">
-      <Route path="slots" element={<Slots />} />
-      <Route path="vehicles" element={<Vehicles />} />
-      <Route path="alerts" element={<Alerts />} />
-      <Route path="dashboard/:id" element={<Dashboard />} />
-      <Route path="dashboard/:id/slots" element={<Slots />} />
-      <Route path="dashboard/:id/vehicles" element={<Vehicles />} />
-      <Route path="dashboard/:id/alerts" element={<Alerts />} />
-      <Route path="options" element={<Options />} />
-    </Route>
-  </Route>
-</Routes>
+            <Route element={<RequireRole roles={["parkingAdmin"]} />}>
+              <Route path="/parking-admin/:parkingId/slots" element={<Slots />} />
+              <Route path="/parking-admin/:parkingId/vehicles" element={<Vehicles />} />
+            </Route>
 
+            <Route path="*" element={<NotFoundPage />} />
+          </Routes>
+        </Suspense>
       </div>
     </div>
   );
-};
-
-export default Nav;
+}

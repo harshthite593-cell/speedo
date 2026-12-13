@@ -1,117 +1,165 @@
-// src/pages/SignupPage.jsx
 import { useState } from "react";
-import { auth, db, googleProvider, storage } from "./Firebase";
+import { useLocation, useNavigate } from "react-router-dom";
+import { auth, googleProvider, storage } from "./Firebase";
 import { createUserWithEmailAndPassword, signInWithPopup } from "firebase/auth";
-import { doc, setDoc } from "firebase/firestore";
-import { ref, uploadBytes, getDownloadURL } from "firebase/storage";
+import { ref, uploadBytes, getDownloadURL, deleteObject } from "firebase/storage";
+import { createUserProfile } from "./services/profiles";
+import {
+  isValidEmail,
+  isValidLicenceFile,
+  isValidPassword,
+  isValidPhone,
+  isValidVehicleReg,
+  normalizeVehicleReg,
+} from "./utils/validation";
 import "./signup.css";
 import { useToast } from "./ToastContext";
+import { useLanguage } from "./LanguageContext";
+import { createT } from "./i18n";
 
-function SignupPage({ onAuthSuccess }) {
+function destinationFrom(location) {
+  const from = location.state?.from;
+  return typeof from === "string" && from.startsWith("/") ? from : "/";
+}
+
+export default function SignupPage() {
   const [name, setName] = useState("");
   const [phone, setPhone] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [vehicleRegNo, setVehicleRegNo] = useState("");
-  const [gender, setGender] = useState(""); // required
-  const [licenceFile, setLicenceFile] = useState(null); // optional
+  const [gender, setGender] = useState("");
+  const [licenceFile, setLicenceFile] = useState(null);
   const [loading, setLoading] = useState(false);
   const { showToast } = useToast();
+  const { language } = useLanguage();
+  const t = createT(language);
+  const navigate = useNavigate();
+  const location = useLocation();
+  const destination = destinationFrom(location);
 
   const uploadLicenceIfAny = async (user) => {
-    if (!licenceFile) return { licenceImageUrl: "", licenceStatus: "none" };
-
+    if (!licenceFile) {
+      return { licenceImageUrl: "", riderVerificationStatus: "none", licenceRef: null };
+    }
+    const extension =
+      (licenceFile.name.split(".").pop() || "jpg")
+        .toLowerCase()
+        .replace(/[^a-z0-9]/g, "") || "jpg";
+    const storageRef = ref(storage, `licenses/${user.uid}/license.${extension}`);
     try {
-      const ext = licenceFile.name.split(".").pop() || "jpg";
-      const storageRef = ref(storage, `licenses/${user.uid}/license.${ext}`);
-      await uploadBytes(storageRef, licenceFile);
-      const url = await getDownloadURL(storageRef);
+      await uploadBytes(storageRef, licenceFile, { contentType: licenceFile.type });
       return {
-        licenceImageUrl: url,
-        licenceStatus: "pending",
+        licenceImageUrl: await getDownloadURL(storageRef),
+        riderVerificationStatus: "pending",
+        licenceRef: storageRef,
       };
-    } catch (err) {
-      console.error("Licence upload error", err);
-      showToast(
-        "Licence upload failed, you can upload it later in your profile.",
-        "error"
-      );
-      // Do NOT block signup if upload fails
-      return { licenceImageUrl: "", licenceStatus: "none" };
+    } catch (error) {
+      try {
+        await deleteObject(storageRef);
+      } catch {
+        // The upload failed; no additional cleanup is possible.
+      }
+      throw error;
     }
   };
 
-  const saveUserProfile = async (user, extra = {}) => {
-    const refDoc = doc(db, "users", user.uid);
-    await setDoc(
-      refDoc,
-      {
-        name: name || user.displayName || "",
+  const finishSignup = async (user) => {
+    const licenceExtra = await uploadLicenceIfAny(user);
+    try {
+      await createUserProfile(user, {
+        name,
         phone,
-        email: user.email,
-        vehicleRegNo: vehicleRegNo || extra.vehicleRegNo || "",
-        gender: gender || extra.gender || "",
-        createdAt: new Date(),
-        ...extra,
-      },
-      { merge: true }
-    );
+        email,
+        vehicleRegNo: normalizeVehicleReg(vehicleRegNo),
+        gender,
+        licenceImageUrl: licenceExtra.licenceImageUrl,
+        riderVerificationStatus: licenceExtra.riderVerificationStatus,
+      });
+    } catch (error) {
+      if (licenceExtra.licenceRef) {
+        try {
+          await deleteObject(licenceExtra.licenceRef);
+        } catch {
+          // Profile creation failed; orphaned uploads require manual cleanup.
+        }
+      }
+      throw error;
+    }
+    showToast(t("signup_success"), "success");
+    navigate(destination, { replace: true });
   };
 
-  const handleRegister = async () => {
-    if (!name || !phone || !email || !password || !vehicleRegNo || !gender) {
-      showToast(
-        "Please fill all fields, including gender and vehicle number.",
-        "error"
-      );
+  const validateForm = (requireContactFields) => {
+    if (requireContactFields && (!name.trim() || !isValidPhone(phone))) {
+      return t("signup_error_name_phone");
+    }
+    if (requireContactFields && (!isValidEmail(email) || !isValidPassword(password))) {
+      return t("signup_error_email_password");
+    }
+    if (!isValidVehicleReg(vehicleRegNo)) {
+      return t("signup_error_vehicle");
+    }
+    if (!gender) return t("signup_error_gender");
+    if (!isValidLicenceFile(licenceFile)) {
+      return t("signup_error_licence");
+    }
+    return "";
+  };
+
+  const handleRegister = async (event) => {
+    event.preventDefault();
+    const validationError = validateForm(true);
+    if (validationError) {
+      showToast(validationError, "error");
       return;
     }
+
     setLoading(true);
+    let createdUser = null;
     try {
-      const cred = await createUserWithEmailAndPassword(auth, email, password);
-      const licenceExtra = await uploadLicenceIfAny(cred.user);
-      await saveUserProfile(cred.user, {
-        ...licenceExtra,
-        gender,
-      });
-      showToast("Account created successfully.", "success");
-      onAuthSuccess?.(cred.user);
-    } catch (err) {
-      console.error("Email signup error", err);
-      showToast(
-        err?.message || "Sign up failed. Please check details and try again.",
-        "error"
+      const credential = await createUserWithEmailAndPassword(
+        auth,
+        email.trim(),
+        password
       );
+      createdUser = credential.user;
+      await finishSignup(createdUser);
+    } catch {
+      if (createdUser) {
+        try {
+          await createdUser.delete();
+        } catch {
+          // The account exists without a profile; the user can retry profile setup after login.
+        }
+      }
+      showToast(t("signup_generic_error"), "error");
     } finally {
       setLoading(false);
     }
   };
 
   const handleGoogleSignUp = async () => {
-    if (!vehicleRegNo || !gender) {
-      showToast(
-        "Please enter vehicle number and gender before Google sign up.",
-        "error"
-      );
+    const validationError = validateForm(false);
+    if (validationError) {
+      showToast(validationError, "error");
       return;
     }
     setLoading(true);
+    let signedInUser = null;
     try {
       const result = await signInWithPopup(auth, googleProvider);
-      const user = result.user;
-      const licenceExtra = await uploadLicenceIfAny(user);
-      await saveUserProfile(user, {
-        vehicleRegNo,
-        gender,
-        ...licenceExtra,
-      });
-      showToast("Signed up with Google.", "success");
-      onAuthSuccess?.(user);
-    } catch (err) {
-      showToast(
-        err?.message || "Google sign up failed. Please try again.",
-        "error"
-      );
+      signedInUser = result.user;
+      await finishSignup(signedInUser);
+    } catch {
+      if (signedInUser) {
+        try {
+          await signedInUser.delete();
+        } catch {
+          // The Google account exists without a profile; retry after signing in.
+        }
+      }
+      showToast(t("signup_google_error"), "error");
     } finally {
       setLoading(false);
     }
@@ -121,127 +169,123 @@ function SignupPage({ onAuthSuccess }) {
     <div className="signup-page">
       <div className="signup-card">
         <div className="signup-header">
-          <h1 className="signup-title">Create your Speedo account</h1>
-          <p className="signup-subtitle">
-            Join riders and passengers in Solapur and get started with safer,
-            verified bike rides.
-          </p>
+          <h1 className="signup-title">{t("signup_title")}</h1>
+          <p className="signup-subtitle">{t("signup_subtitle")}</p>
         </div>
 
-        <div className="signup-form">
+        <form className="signup-form" onSubmit={handleRegister}>
           <label className="signup-label">
-            Full name
+            {t("signup_name")}
             <input
               className="signup-input"
-              placeholder="Your full name"
+              placeholder={t("signup_name_placeholder")}
               value={name}
-              onChange={(e) => setName(e.target.value)}
+              onChange={(event) => setName(event.target.value)}
               type="text"
+              autoComplete="name"
+              required
             />
           </label>
 
           <label className="signup-label">
-            Phone number
+            {t("signup_phone")}
             <input
               className="signup-input"
-              placeholder="10-digit phone"
+              placeholder={t("signup_phone_placeholder")}
               value={phone}
-              onChange={(e) => setPhone(e.target.value)}
+              onChange={(event) => setPhone(event.target.value)}
               type="tel"
+              autoComplete="tel"
+              required
             />
           </label>
 
           <label className="signup-label">
-            Email
+            {t("signup_email")}
             <input
               className="signup-input"
-              placeholder="you@example.com"
+              placeholder={t("signup_email_placeholder")}
               value={email}
-              onChange={(e) => setEmail(e.target.value)}
+              onChange={(event) => setEmail(event.target.value)}
               type="email"
+              autoComplete="email"
+              required
             />
           </label>
 
           <label className="signup-label">
-            Password
+            {t("signup_password")}
             <input
               className="signup-input"
-              placeholder="Create a strong password"
+              placeholder={t("signup_password_placeholder")}
               type="password"
               value={password}
-              onChange={(e) => setPassword(e.target.value)}
+              onChange={(event) => setPassword(event.target.value)}
+              autoComplete="new-password"
+              minLength={8}
+              required
             />
           </label>
 
-          {/* Gender */}
           <label className="signup-label">
-            Gender
+            {t("signup_gender")}
             <select
               className="signup-input"
               value={gender}
-              onChange={(e) => setGender(e.target.value)}
+              onChange={(event) => setGender(event.target.value)}
+              required
             >
-              <option value="">Select gender</option>
-              <option value="female">Female</option>
-              <option value="male">Male</option>
-              <option value="other">Other / Prefer not to say</option>
+              <option value="">{t("signup_gender_placeholder")}</option>
+              <option value="female">{t("signup_gender_female")}</option>
+              <option value="male">{t("signup_gender_male")}</option>
+              <option value="other">{t("signup_gender_other")}</option>
             </select>
           </label>
 
           <label className="signup-label">
-            Vehicle registration number
+            {t("signup_vehicle")}
             <input
               className="signup-input"
-              placeholder="MH-13-XXXX"
+              placeholder={t("signup_vehicle_placeholder")}
               value={vehicleRegNo}
-              onChange={(e) => setVehicleRegNo(e.target.value)}
+              onChange={(event) => setVehicleRegNo(event.target.value)}
               type="text"
+              autoComplete="off"
+              required
             />
           </label>
 
-          {/* Optional licence upload */}
           <label className="signup-label">
-            Driving licence (optional for now)
+            {t("signup_licence")}
             <input
               className="signup-input"
               type="file"
-              accept="image/*,.pdf"
-              onChange={(e) => setLicenceFile(e.target.files?.[0] || null)}
+              accept="image/jpeg,image/png,image/webp,application/pdf"
+              onChange={(event) => setLicenceFile(event.target.files?.[0] || null)}
             />
-            <span className="signup-help">
-              You can skip this now, but uploading your licence will help us
-              verify you as a rider later.
-            </span>
+            <span className="signup-help">{t("signup_licence_help")}</span>
           </label>
 
-          <button
-            className="signup-btn-primary"
-            onClick={handleRegister}
-            disabled={loading}
-          >
-            {loading ? "Signing up..." : "Sign up"}
+          <button className="signup-btn-primary" type="submit" disabled={loading}>
+            {loading ? t("signup_busy") : t("signup_button")}
           </button>
+        </form>
 
-          <div className="signup-divider">
-            <span className="signup-divider-line" />
-            <span className="signup-divider-text">or</span>
-            <span className="signup-divider-line" />
-          </div>
-
-          <button
-            className="signup-btn-google"
-            onClick={handleGoogleSignUp}
-            disabled={loading}
-          >
-            <span className="signup-google-icon" />
-            <span>
-              <i className="ri-google-fill"></i>Sign up with Google
-            </span>
-          </button>
+        <div className="signup-divider">
+          <span className="signup-divider-line" />
+          <span className="signup-divider-text">{t("signup_or")}</span>
+          <span className="signup-divider-line" />
         </div>
+
+        <button
+          className="signup-btn-google"
+          onClick={handleGoogleSignUp}
+          type="button"
+          disabled={loading}
+        >
+          <i className="ri-google-fill" aria-hidden="true"></i> {t("signup_google")}
+        </button>
       </div>
     </div>
   );
 }
-
-export default SignupPage;
