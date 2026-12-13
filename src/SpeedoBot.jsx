@@ -1,53 +1,59 @@
-// src/pages/Speedobot.jsx
-import React, { useState } from "react";
+import { useState } from "react";
 import "./speedobot.css";
+import { useAuth } from "./contexts/AuthContext";
+import { useToast } from "./ToastContext";
+import { useLanguage } from "./LanguageContext";
+import { createT } from "./i18n";
 
-const SpeedoBot = () => {
+export default function SpeedoBot() {
+  const { user, getIdToken } = useAuth();
+  const { showToast } = useToast();
+  const { language } = useLanguage();
+  const t = createT(language);
   const [isOpen, setIsOpen] = useState(false);
   const [textInput, setTextInput] = useState("");
-  const [messages, setMessages] = useState([
-    {
-      from: "bot",
-      text: "Hi, I’m Speedo AI Guide. Ask me about booking rides, offering rides or traffic alerts.",
-    },
-  ]);
   const [isSending, setIsSending] = useState(false);
+  const [messages, setMessages] = useState(() => [
+    { from: "bot", text: t("speedobot_greeting") },
+  ]);
 
-  const toggleOpen = () => setIsOpen((v) => !v);
+  const toggleOpen = () => setIsOpen((value) => !value);
 
   const handleSend = async () => {
     if (!textInput.trim() || isSending) return;
-    const userMsg = textInput.trim();
+    if (!user) {
+      showToast(t("speedobot_login_required"), "error");
+      return;
+    }
 
-    setMessages((msgs) => [...msgs, { from: "user", text: userMsg }]);
+    const userMessage = textInput.trim();
+    setMessages((current) => [...current, { from: "user", text: userMessage }]);
     setTextInput("");
     setIsSending(true);
 
     try {
-      // Call your backend which uses RETELL_API_KEY + llm_id
-      const res = await fetch("/api/speedo-ai-text", {
+      const token = await getIdToken();
+      if (!token) throw new Error("Missing authentication token.");
+
+      const response = await fetch("/api/speedo-ai-text", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ message: userMsg }),
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({ message: userMessage }),
       });
+      if (!response.ok) throw new Error("API error");
 
-      if (!res.ok) {
-        throw new Error("API error");
-      }
-
-      const data = await res.json();
-      const botReply =
-        data.reply || "Speedo AI could not answer this right now.";
-
-      setMessages((msgs) => [
-        ...msgs,
-        { from: "bot", text: botReply },
+      const data = await response.json();
+      setMessages((current) => [
+        ...current,
+        { from: "bot", text: data.reply || t("speedobot_fallback") },
       ]);
-    } catch (e) {
-      console.error(e);
-      setMessages((msgs) => [
-        ...msgs,
-        { from: "bot", text: "Speedo AI is not available right now." },
+    } catch {
+      setMessages((current) => [
+        ...current,
+        { from: "bot", text: t("speedobot_unavailable") },
       ]);
     } finally {
       setIsSending(false);
@@ -55,86 +61,86 @@ const SpeedoBot = () => {
   };
 
   const handleStartVoice = () => {
-    // Requires Retell Web SDK loaded globally and your real agent_id
-    if (window.Retell && typeof window.Retell.startCall === "function") {
-      window.Retell.startCall({
-        agentId: "YOUR_RETELL_AGENT_ID_HERE", // <- put your agent_id
-      });
+    const agentId = import.meta.env.VITE_RETELL_AGENT_ID;
+    if (agentId && window.Retell && typeof window.Retell.startCall === "function") {
+      window.Retell.startCall({ agentId });
     } else {
-      alert("Retell voice SDK is not loaded or not configured yet.");
+      showToast(t("speedobot_voice_not_configured"), "error");
     }
   };
 
-  const handleKeyDown = (e) => {
-    if (e.key === "Enter") {
-      e.preventDefault();
+  const handleKeyDown = (event) => {
+    if (event.key === "Enter") {
+      event.preventDefault();
       handleSend();
     }
   };
 
   return (
     <>
-      {/* Floating button */}
-      <button className="speedobot-toggle" onClick={toggleOpen}>
+      <button
+        className="speedobot-toggle"
+        onClick={toggleOpen}
+        aria-label={isOpen ? t("speedobot_toggle_close") : t("speedobot_toggle_open")}
+        aria-expanded={isOpen}
+      >
         💬
       </button>
 
-      {/* Chat window */}
       {isOpen && (
-        <div className="speedobot-window">
+        <div className="speedobot-window" role="dialog" aria-label={t("speedobot_title")}>
           <div className="speedobot-header">
-            <span>Speedo AI Guide</span>
+            <span>{t("speedobot_title")}</span>
             <button
               onClick={handleStartVoice}
               className="speedobot-voice-btn"
-              title="Start voice chat"
+              title={t("speedobot_voice_button")}
+              aria-label={t("speedobot_voice_button")}
             >
               🎤
             </button>
             <button
               onClick={toggleOpen}
               className="speedobot-close-btn"
-              title="Close"
+              title={t("speedobot_close_button")}
+              aria-label={t("speedobot_close_button")}
             >
               ✕
             </button>
           </div>
 
-          <div className="speedobot-messages">
-            {messages.map((m, i) => (
+          <div className="speedobot-messages" role="log" aria-live="polite">
+            {messages.map((message, index) => (
               <div
-                key={i}
+                key={`${index}-${message.from}`}
                 className={
-                  m.from === "user"
+                  message.from === "user"
                     ? "speedobot-msg speedobot-msg-user"
                     : "speedobot-msg speedobot-msg-bot"
                 }
               >
-                {m.text}
+                {message.text}
               </div>
             ))}
             {isSending && (
-              <div className="speedobot-msg speedobot-msg-bot">
-                Typing…
-              </div>
+              <div className="speedobot-msg speedobot-msg-bot">{t("speedobot_typing")}</div>
             )}
           </div>
 
           <div className="speedobot-input-row">
             <input
               value={textInput}
-              onChange={(e) => setTextInput(e.target.value)}
+              onChange={(event) => setTextInput(event.target.value)}
               onKeyDown={handleKeyDown}
-              placeholder="Ask Speedo about rides, routes…"
+              placeholder={t("speedobot_placeholder")}
+              aria-label={t("speedobot_title")}
             />
             <button onClick={handleSend} disabled={isSending}>
-              {isSending ? "..." : "Send"}
+              {isSending ? t("speedobot_sending") : t("speedobot_send")}
             </button>
           </div>
         </div>
       )}
     </>
   );
-};
-
-export default SpeedoBot;
+}

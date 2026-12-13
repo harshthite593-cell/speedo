@@ -1,17 +1,28 @@
-// main.jsx or index.jsx
 import React from "react";
 import ReactDOM from "react-dom/client";
-import App from "./App";
-import "leaflet/dist/leaflet.css";
-import { ToastProvider } from "./ToastContext";
 import { BrowserRouter } from "react-router-dom";
+import "leaflet/dist/leaflet.css";
+import "remixicon/fonts/remixicon.css";
+import "./index.css";
+import "./App.css";
+import App from "./App";
+import { ToastProvider } from "./ToastContext";
+import { LanguageProvider } from "./LanguageContext";
+import { ThemeProvider } from "./ThemeContext";
+import AuthProvider from "./contexts/AuthProvider";
 
 ReactDOM.createRoot(document.getElementById("root")).render(
   <React.StrictMode>
-    <ToastProvider>
-      <BrowserRouter>
-        <App />
-      </BrowserRouter>
-    </ToastProvider>
+    <BrowserRouter>
+      <ToastProvider>
+        <LanguageProvider>
+          <ThemeProvider>
+            <AuthProvider>
+              <App />
+            </AuthProvider>
+          </ThemeProvider>
+        </LanguageProvider>
+      </ToastProvider>
+    </BrowserRouter>
   </React.StrictMode>
 );

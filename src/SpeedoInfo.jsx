@@ -141,7 +141,7 @@ function SpeedoInfoPage() {
               </p>
             </div>
             <div className="speedo-info__feature">
-              <h3 className="speedo_info_features_parking_title">
+              <h3 className="speedo-info__feature-title">
                 {t("speedo_info_features_parking_title")}
               </h3>
               <p className="speedo-info__feature-text">

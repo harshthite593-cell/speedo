@@ -1,141 +1,128 @@
-// src/pages/SpeedoStatsTraffic.jsx
 import { useEffect, useRef, useState } from "react";
 import { db } from "./Firebase";
 import {
   collection,
-  query,
-  where,
+  getCountFromServer,
   getDocs,
+  query,
   Timestamp,
-  onSnapshot,
+  where,
 } from "firebase/firestore";
 import { useLanguage } from "./LanguageContext";
 import { createT } from "./i18n";
-import "./speedostatstraffic.css";
-
+import { useTheme } from "./ThemeContext";
+import { useToast } from "./ToastContext";
+import { isActiveTraffic, trafficPlace } from "./utils/traffic";
+import "./speedoStatsTraffic.css";
 import Chart from "chart.js/auto";
 
-function SpeedoStatsTraffic() {
+const CARBON_KG_PER_RIDE = 0.01;
+const FUEL_LITRES_PER_RIDE = 0.05;
+
+export default function SpeedoStatsTraffic() {
   const [loading, setLoading] = useState(true);
   const [topHotspots, setTopHotspots] = useState([]);
-
-  // Speedo impact (same logic as Home)
   const [totalRides, setTotalRides] = useState(0);
   const [totalUsers, setTotalUsers] = useState(0);
   const [carbonSavedKg, setCarbonSavedKg] = useState(0);
   const [fuelSavedL, setFuelSavedL] = useState(0);
-
   const { language } = useLanguage();
+  const { theme } = useTheme();
+  const { showToast } = useToast();
   const t = createT(language);
-
   const canvasRef = useRef(null);
   const chartRef = useRef(null);
 
-  // Fetch monthly top hotspots from Firestore
   useEffect(() => {
-    const fetchData = async () => {
+    let cancelled = false;
+    const loadTraffic = async () => {
       setLoading(true);
       try {
         const now = new Date();
         const startOfMonth = new Date(now.getFullYear(), now.getMonth(), 1);
-        const endOfMonth = new Date(
-          now.getFullYear(),
-          now.getMonth() + 1,
-          1
-        );
-
-        const qTraffic = query(
+        const endOfMonth = new Date(now.getFullYear(), now.getMonth() + 1, 1);
+        const trafficQuery = query(
           collection(db, "trafficUpdates"),
           where("createdAt", ">=", Timestamp.fromDate(startOfMonth)),
           where("createdAt", "<", Timestamp.fromDate(endOfMonth))
         );
-
-        const snap = await getDocs(qTraffic);
-
+        const snapshot = await getDocs(trafficQuery);
         const counts = {};
-        snap.forEach((docSnap) => {
-          const data = docSnap.data();
-          const hotspot = data.hotspot || "Unknown";
+        snapshot.forEach((document) => {
+          const data = document.data();
+          if (!isActiveTraffic(data)) return;
+          const hotspot = trafficPlace(data) || "Unknown";
           counts[hotspot] = (counts[hotspot] || 0) + 1;
         });
-
-        const sorted = Object.entries(counts)
-          .sort((a, b) => b[1] - a[1])
-          .slice(0, 3)
-          .map(([name, count]) => ({ name, count }));
-
-        setTopHotspots(sorted);
-      } catch (e) {
-        console.error("Error loading traffic stats", e);
+        if (!cancelled) {
+          setTopHotspots(
+            Object.entries(counts)
+              .sort((a, b) => b[1] - a[1])
+              .slice(0, 3)
+              .map(([name, count]) => ({ name, count }))
+          );
+        }
+      } catch {
+        if (!cancelled) showToast(t("stats_traffic_load_error"), "error");
       } finally {
-        setLoading(false);
+        if (!cancelled) setLoading(false);
       }
     };
 
-    fetchData();
-  }, []);
-
-  // Live Speedo impact stats
-  useEffect(() => {
-    const unsubRoutes = onSnapshot(collection(db, "routes"), (snap) => {
-      const count = snap.size;
-      setTotalRides(count);
-      const carbon = count * 0.01; // 10 rides = 0.1 kg
-      const fuel = count * 0.05; // 10 rides = 0.5 L
-      setCarbonSavedKg(carbon);
-      setFuelSavedL(fuel);
-    });
-
-    const unsubUsers = onSnapshot(collection(db, "users"), (snap) => {
-      setTotalUsers(snap.size);
-    });
-
+    loadTraffic();
     return () => {
-      unsubRoutes();
-      unsubUsers();
+      cancelled = true;
     };
-  }, []);
+  }, [showToast, t]);
 
-  // Create / update chart when data or theme or language changes
   useEffect(() => {
-    if (!canvasRef.current) return;
-    if (!topHotspots.length) return;
+    let cancelled = false;
+    Promise.all([
+      getCountFromServer(collection(db, "routes")),
+      getCountFromServer(collection(db, "riderProfiles")),
+    ])
+      .then(([routesCount, usersCount]) => {
+        if (cancelled) return;
+        const rides = routesCount.data().count;
+        setTotalRides(rides);
+        setTotalUsers(usersCount.data().count);
+        setCarbonSavedKg(rides * CARBON_KG_PER_RIDE);
+        setFuelSavedL(rides * FUEL_LITRES_PER_RIDE);
+      })
+      .catch(() => {
+        if (!cancelled) showToast(t("stats_impact_load_error"), "error");
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [showToast, t]);
+
+  useEffect(() => {
+    if (!canvasRef.current || topHotspots.length === 0) return undefined;
 
     const rootStyle = getComputedStyle(document.documentElement);
-    const textColor = rootStyle.getPropertyValue("--text") || "#0f172a";
-    const mutedColor =
-      rootStyle.getPropertyValue("--muted-text") || "#6b7280";
-    const borderColor =
-      rootStyle.getPropertyValue("--card-border") || "rgba(148,163,184,0.5)";
+    const textColor = rootStyle.getPropertyValue("--text").trim() || "#0f172a";
+    const mutedColor = rootStyle.getPropertyValue("--muted-text").trim() || "#6b7280";
+    const borderColor = rootStyle.getPropertyValue("--card-border").trim() || "rgba(148,163,184,0.5)";
 
-    const labels = topHotspots.map((h) => h.name);
-    const data = topHotspots.map((h) => h.count);
-
-    if (chartRef.current) {
-      chartRef.current.destroy();
-    }
+    if (chartRef.current) chartRef.current.destroy();
 
     chartRef.current = new Chart(canvasRef.current, {
       type: "bar",
       data: {
-        labels,
+        labels: topHotspots.map((hotspot) => hotspot.name),
         datasets: [
           {
             label: t("stats_traffic_bar_label"),
-            data,
+            data: topHotspots.map((hotspot) => hotspot.count),
             backgroundColor: [
               "rgba(59, 130, 246, 0.8)",
               "rgba(249, 115, 22, 0.8)",
               "rgba(239, 68, 68, 0.85)",
             ],
-            borderColor: borderColor,
+            borderColor,
             borderWidth: 1,
             borderRadius: 10,
-            hoverBackgroundColor: [
-              "rgba(59, 130, 246, 1)",
-              "rgba(249, 115, 22, 1)",
-              "rgba(239, 68, 68, 1)",
-            ],
             maxBarThickness: 60,
           },
         ],
@@ -144,48 +131,20 @@ function SpeedoStatsTraffic() {
         responsive: true,
         maintainAspectRatio: false,
         plugins: {
-          legend: {
-            labels: {
-              color: textColor,
-              font: { size: 11 },
-            },
-          },
+          legend: { labels: { color: textColor, font: { size: 11 } } },
           tooltip: {
-            backgroundColor: "rgba(15, 23, 42, 0.9)",
-            titleColor: "#e5e7eb",
-            bodyColor: "#e5e7eb",
-            borderColor: "rgba(148,163,184,0.6)",
-            borderWidth: 1,
-            cornerRadius: 8,
             callbacks: {
-              label: (ctx) =>
-                `${ctx.parsed.y} ${t("stats_incidents_suffix")}`,
+              label: (context) => `${context.parsed.y} ${t("stats_incidents_suffix")}`,
             },
           },
         },
         scales: {
-          x: {
-            ticks: {
-              color: mutedColor,
-            },
-            grid: {
-              display: false,
-            },
-          },
+          x: { ticks: { color: mutedColor }, grid: { display: false } },
           y: {
             beginAtZero: true,
-            ticks: {
-              precision: 0,
-              color: mutedColor,
-            },
-            grid: {
-              color: "rgba(148, 163, 184, 0.2)",
-            },
+            ticks: { precision: 0, color: mutedColor },
+            grid: { color: "rgba(148, 163, 184, 0.2)" },
           },
-        },
-        animation: {
-          duration: 800,
-          easing: "easeOutCubic",
         },
       },
     });
@@ -193,92 +152,57 @@ function SpeedoStatsTraffic() {
     return () => {
       if (chartRef.current) {
         chartRef.current.destroy();
+        chartRef.current = null;
       }
     };
-  }, [topHotspots, language]);
+  }, [topHotspots, language, theme, t]);
 
   return (
     <div className="traffic-page-shell">
-      {/* Traffic chart card */}
       <div className="traffic-stats-card">
         <div className="traffic-stats-header">
-          <h2 className="traffic-stats-title">
-            {t("stats_traffic_title")}
-          </h2>
+          <h2 className="traffic-stats-title">{t("stats_traffic_title")}</h2>
           <p className="traffic-stats-subtitle">
-            {loading
-              ? t("stats_loading")
-              : t("stats_traffic_subtitle")}
+            {loading ? t("stats_loading") : t("stats_traffic_subtitle")}
           </p>
         </div>
 
-        {loading && (
-          <p className="traffic-stats-empty">
-            {t("stats_loading")}
-          </p>
-        )}
-
+        {loading && <p className="traffic-stats-empty">{t("stats_loading")}</p>}
         {!loading && topHotspots.length === 0 && (
-          <p className="traffic-stats-empty">
-            {t("stats_traffic_empty")}
-          </p>
+          <p className="traffic-stats-empty">{t("stats_traffic_empty")}</p>
         )}
-
         {!loading && topHotspots.length > 0 && (
           <div className="traffic-stats-chart-wrapper">
-            <canvas ref={canvasRef} />
+            <canvas ref={canvasRef} aria-label={t("stats_traffic_title")} />
           </div>
         )}
       </div>
 
-      {/* Speedo Impact card (same idea as Home, but richer) */}
       <section className="traffic-impact-card">
         <div className="traffic-impact-header">
-          <h2 className="traffic-impact-title">
-            {t("impact_title")}
-          </h2>
-          <p className="traffic-impact-subtitle">
-            {t("impact_subtitle")}
-          </p>
+          <h2 className="traffic-impact-title">{t("impact_title")}</h2>
+          <p className="traffic-impact-subtitle">{t("impact_subtitle")}</p>
         </div>
-
         <div className="traffic-impact-grid">
           <div className="impact-stat-card">
-            <span className="impact-label">
-              {t("stats_users")}
-            </span>
+            <span className="impact-label">{t("stats_users")}</span>
             <span className="impact-value">{totalUsers}</span>
           </div>
           <div className="impact-stat-card">
-            <span className="impact-label">
-              {t("stats_rides")}
-            </span>
+            <span className="impact-label">{t("stats_rides")}</span>
             <span className="impact-value">{totalRides}</span>
           </div>
           <div className="impact-stat-card">
-            <span className="impact-label">
-              {t("stats_carbon")}
-            </span>
-            <span className="impact-value">
-              {carbonSavedKg.toFixed(2)} kg
-            </span>
+            <span className="impact-label">{t("stats_carbon")}</span>
+            <span className="impact-value">{carbonSavedKg.toFixed(2)} kg</span>
           </div>
           <div className="impact-stat-card">
-            <span className="impact-label">
-              {t("stats_fuel")}
-            </span>
-            <span className="impact-value">
-              {fuelSavedL.toFixed(2)} L
-            </span>
+            <span className="impact-label">{t("stats_fuel")}</span>
+            <span className="impact-value">{fuelSavedL.toFixed(2)} L</span>
           </div>
         </div>
-
-        <p className="traffic-impact-note">
-          {t("impact_note")}
-        </p>
+        <p className="traffic-impact-note">{t("impact_note")}</p>
       </section>
     </div>
   );
 }
-
-export default SpeedoStatsTraffic;

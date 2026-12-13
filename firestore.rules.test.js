@@ -1,0 +1,545 @@
+import { readFileSync } from "node:fs";
+import {
+  assertFails,
+  assertSucceeds,
+  initializeTestEnvironment,
+} from "@firebase/rules-unit-testing";
+import {
+  Timestamp,
+  collection,
+  doc,
+  getDoc,
+  getDocs,
+  query,
+  setDoc,
+  updateDoc,
+  where,
+} from "firebase/firestore";
+import {
+  deleteObject,
+  getMetadata,
+  ref as storageRef,
+  uploadBytes,
+} from "firebase/storage";
+import {
+  get as databaseGet,
+  ref as databaseRef,
+  set as databaseSet,
+} from "firebase/database";
+
+const projectId = "demo-speedo";
+const databaseUrl = "https://demo-speedo-default-rtdb.firebaseio.com";
+const bucketUrl = "gs://demo-speedo.appspot.com";
+
+let env;
+
+function now() {
+  return Timestamp.fromDate(new Date());
+}
+
+function later() {
+  return Timestamp.fromDate(new Date(Date.now() + 60 * 60 * 1000));
+}
+
+function userData(uid, overrides = {}) {
+  return {
+    name: `User ${uid}`,
+    email: `${uid}@example.com`,
+    phone: "",
+    vehicleRegNo: "",
+    gender: "",
+    licenceImageUrl: "",
+    riderVerificationStatus: "none",
+    ratingAvg: 0,
+    ratingCount: 0,
+    createdAt: now(),
+    updatedAt: now(),
+    ...overrides,
+  };
+}
+
+function publicProfileData(overrides = {}) {
+  return {
+    name: "Rider",
+    vehicleRegNo: "MH13AB1234",
+    riderVerificationStatus: "none",
+    ratingAvg: 0,
+    ratingCount: 0,
+    createdAt: now(),
+    ...overrides,
+  };
+}
+
+function routeData(riderId, overrides = {}) {
+  const start = new Date(Date.now() + 60 * 60 * 1000);
+  const end = new Date(start.getTime() + 60 * 60 * 1000);
+  return {
+    riderId,
+    riderName: "Rider",
+    startArea: "Solapur Railway Station",
+    endArea: "Saat Rasta",
+    timeWindowStart: Timestamp.fromDate(start),
+    timeWindowEnd: Timestamp.fromDate(end),
+    seatsAvailable: 3,
+    charge: 50,
+    status: "active",
+    createdAt: now(),
+    ...overrides,
+  };
+}
+
+function requestData(routeId, riderId, passengerId, overrides = {}) {
+  return {
+    routeId,
+    riderId,
+    passengerId,
+    status: "pending",
+    desiredTime: later(),
+    createdAt: now(),
+    updatedAt: now(),
+    ...overrides,
+  };
+}
+
+function trafficData(createdBy, overrides = {}) {
+  return {
+    message: "Slow traffic near the junction",
+    place: "Saat Rasta",
+    hotspot: "Saat Rasta",
+    reason: "vehicle_jam",
+    durationMinutes: 30,
+    createdAt: now(),
+    expiresAt: later(),
+    createdBy,
+    ...overrides,
+  };
+}
+
+function slotData(parkingId, slotNumber, overrides = {}) {
+  return {
+    parkingId,
+    slotNumber,
+    status: "vacant",
+    currentVehicleId: "",
+    createdAt: now(),
+    updatedAt: now(),
+    ...overrides,
+  };
+}
+
+function vehicleData(parkingId, overrides = {}) {
+  return {
+    parkingId,
+    vehicleNumber: "MH13AB1234",
+    ownerName: "Alice",
+    selectedSlot: "A-12",
+    status: "parked",
+    createdAt: now(),
+    updatedAt: now(),
+    ...overrides,
+  };
+}
+
+function contactData(userUid, overrides = {}) {
+  return {
+    name: "Alice",
+    email: "alice@example.com",
+    type: "feedback",
+    message: "Please add more parking near the station.",
+    language: "en",
+    userUid,
+    createdAt: now(),
+    ...overrides,
+  };
+}
+
+function lockData(passengerId, overrides = {}) {
+  return {
+    routeId: "route1",
+    passengerId,
+    activeRequestId: "req1",
+    updatedAt: now(),
+    ...overrides,
+  };
+}
+
+async function seed(seedFn) {
+  await env.withSecurityRulesDisabled(async (context) => {
+    await seedFn(context.firestore());
+  });
+}
+
+beforeAll(async () => {
+  env = await initializeTestEnvironment({
+    projectId,
+    firestore: {
+      host: "127.0.0.1",
+      port: 8080,
+      rules: readFileSync(new URL("./firestore.rules", import.meta.url), "utf8"),
+    },
+    storage: {
+      host: "127.0.0.1",
+      port: 9199,
+      rules: readFileSync(new URL("./storage.rules", import.meta.url), "utf8"),
+    },
+    database: {
+      host: "127.0.0.1",
+      port: 9000,
+      rules: readFileSync(new URL("./database.rules.json", import.meta.url), "utf8"),
+    },
+  });
+});
+
+beforeEach(async () => {
+  await Promise.all([
+    env.clearFirestore(),
+    env.clearDatabase(),
+    env.clearStorage(),
+  ]);
+});
+
+afterAll(async () => {
+  await env?.cleanup();
+});
+
+describe("Firestore user and profile rules", () => {
+  it("denies anonymous reads of private user documents", async () => {
+    await seed((firestore) =>
+      setDoc(doc(firestore, "users/alice"), userData("alice"))
+    );
+    const anon = env.unauthenticatedContext();
+    await assertFails(getDoc(doc(anon.firestore(), "users/alice")));
+  });
+
+  it("allows a user to create their own profile but not another user's", async () => {
+    const alice = env.authenticatedContext("alice");
+    await assertSucceeds(
+      setDoc(doc(alice.firestore(), "users/alice"), userData("alice"))
+    );
+    await assertFails(
+      setDoc(doc(alice.firestore(), "users/bob"), userData("bob"))
+    );
+  });
+
+  it("lets police, but not the profile owner, change verification status", async () => {
+    await seed((firestore) =>
+      setDoc(doc(firestore, "users/alice"), userData("alice"))
+    );
+    const officer = env.authenticatedContext("officer", { police: true });
+    const alice = env.authenticatedContext("alice");
+
+    await assertSucceeds(
+      updateDoc(doc(officer.firestore(), "users/alice"), {
+        riderVerificationStatus: "verified",
+        riderVerifiedAt: now(),
+        riderVerifiedBy: "officer",
+      })
+    );
+    await assertFails(
+      updateDoc(doc(alice.firestore(), "users/alice"), {
+        riderVerificationStatus: "verified",
+      })
+    );
+  });
+
+  it("allows public reads of non-sensitive rider profiles, routes, and parking metadata", async () => {
+    await seed(async (firestore) => {
+      await Promise.all([
+        setDoc(doc(firestore, "riderProfiles/alice"), publicProfileData()),
+        setDoc(doc(firestore, "routes/route1"), routeData("rider1")),
+        setDoc(doc(firestore, "parkingLots/lot1"), { name: "Station Parking" }),
+        setDoc(doc(firestore, "parkingSlotCounts/lot1"), { slots: [] }),
+        setDoc(doc(firestore, "trafficUpdates/update1"), trafficData("officer")),
+      ]);
+    });
+
+    const anon = env.unauthenticatedContext();
+    await assertSucceeds(getDoc(doc(anon.firestore(), "riderProfiles/alice")));
+    await assertSucceeds(getDoc(doc(anon.firestore(), "routes/route1")));
+    await assertSucceeds(getDoc(doc(anon.firestore(), "parkingLots/lot1")));
+    await assertSucceeds(getDoc(doc(anon.firestore(), "parkingSlotCounts/lot1")));
+    await assertSucceeds(getDoc(doc(anon.firestore(), "trafficUpdates/update1")));
+  });
+});
+
+describe("Firestore ride rules", () => {
+  it("only allows verified riders to create routes", async () => {
+    await seed(async (firestore) => {
+      await Promise.all([
+        setDoc(
+          doc(firestore, "users/alice"),
+          userData("alice", { riderVerificationStatus: "verified" })
+        ),
+        setDoc(doc(firestore, "users/bob"), userData("bob")),
+      ]);
+    });
+
+    const alice = env.authenticatedContext("alice");
+    const bob = env.authenticatedContext("bob");
+    await assertSucceeds(
+      setDoc(doc(alice.firestore(), "routes/route1"), routeData("alice"))
+    );
+    await assertFails(
+      setDoc(doc(bob.firestore(), "routes/route2"), routeData("bob"))
+    );
+  });
+
+  it("allows a passenger to request an active route and read their own requests", async () => {
+    await seed((firestore) =>
+      setDoc(doc(firestore, "routes/route1"), routeData("rider1"))
+    );
+
+    const passenger = env.authenticatedContext("passenger1");
+    await assertSucceeds(
+      setDoc(
+        doc(passenger.firestore(), "rideRequests/req1"),
+        requestData("route1", "rider1", "passenger1")
+      )
+    );
+    await assertSucceeds(
+      getDocs(
+        query(
+          collection(passenger.firestore(), "rideRequests"),
+          where("passengerId", "==", "passenger1"),
+          where("status", "in", ["pending", "accepted", "in_progress"])
+        )
+      )
+    );
+    await assertFails(
+      setDoc(
+        doc(passenger.firestore(), "rideRequests/req2"),
+        requestData("route1", "rider1", "passenger2")
+      )
+    );
+  });
+
+  it("enforces rider and passenger ride-status transitions", async () => {
+    await seed(async (firestore) => {
+      await Promise.all([
+        setDoc(
+          doc(firestore, "rideRequests/req1"),
+          requestData("route1", "rider1", "passenger1")
+        ),
+        setDoc(
+          doc(firestore, "rideRequests/req2"),
+          requestData("route1", "rider1", "passenger1", { status: "accepted" })
+        ),
+      ]);
+    });
+
+    const rider = env.authenticatedContext("rider1");
+    const passenger = env.authenticatedContext("passenger1");
+
+    await assertSucceeds(
+      updateDoc(doc(rider.firestore(), "rideRequests/req1"), {
+        status: "accepted",
+        riderName: "Rider",
+        riderPhone: "",
+        vehicleRegNo: "",
+        riderRatingAvg: 0,
+        charge: 50,
+        acceptedAt: now(),
+        updatedAt: now(),
+      })
+    );
+    await assertFails(
+      updateDoc(doc(passenger.firestore(), "rideRequests/req1"), {
+        status: "accepted",
+        updatedAt: now(),
+      })
+    );
+    await assertSucceeds(
+      updateDoc(doc(passenger.firestore(), "rideRequests/req2"), {
+        status: "in_progress",
+        startedAt: now(),
+        updatedAt: now(),
+      })
+    );
+  });
+
+  it("permits reading a missing request lock but rejects forged lock ownership", async () => {
+    const passenger = env.authenticatedContext("passenger1");
+    await assertSucceeds(
+      getDoc(doc(passenger.firestore(), "rideRequestLocks/missing"))
+    );
+    await assertFails(
+      setDoc(
+        doc(passenger.firestore(), "rideRequestLocks/lock1"),
+        lockData("someone-else")
+      )
+    );
+    await assertSucceeds(
+      setDoc(
+        doc(passenger.firestore(), "rideRequestLocks/lock1"),
+        lockData("passenger1")
+      )
+    );
+  });
+
+  it("never lets clients write rating documents", async () => {
+    const passenger = env.authenticatedContext("passenger1");
+    await assertFails(
+      setDoc(doc(passenger.firestore(), "ratings/req1_passenger1"), {
+        requestId: "req1",
+        passengerId: "passenger1",
+        riderId: "rider1",
+        rating: 5,
+        createdAt: now(),
+      })
+    );
+  });
+});
+
+describe("Firestore authority rules", () => {
+  it("only lets police or admins publish traffic updates", async () => {
+    const officer = env.authenticatedContext("officer", { police: true });
+    const alice = env.authenticatedContext("alice");
+
+    await assertSucceeds(
+      setDoc(
+        doc(officer.firestore(), "trafficUpdates/update1"),
+        trafficData("officer")
+      )
+    );
+    await assertFails(
+      setDoc(
+        doc(alice.firestore(), "trafficUpdates/update2"),
+        trafficData("alice")
+      )
+    );
+  });
+
+  it("only lets parking admins create slots and vehicles", async () => {
+    const admin = env.authenticatedContext("lot-admin", { parkingAdmin: true });
+    const alice = env.authenticatedContext("alice");
+
+    await assertSucceeds(
+      setDoc(
+        doc(admin.firestore(), "slots/lot1_A-12"),
+        slotData("lot1", "A-12")
+      )
+    );
+    await assertSucceeds(
+      setDoc(doc(admin.firestore(), "vehicles/v1"), vehicleData("lot1"))
+    );
+    await assertFails(
+      setDoc(
+        doc(alice.firestore(), "slots/lot1_B-1"),
+        slotData("lot1", "B-1")
+      )
+    );
+    await assertFails(
+      setDoc(doc(alice.firestore(), "vehicles/v2"), vehicleData("lot1"))
+    );
+  });
+
+  it("restricts contact reports to their owner and authorities", async () => {
+    const alice = env.authenticatedContext("alice");
+    const bob = env.authenticatedContext("bob");
+    const officer = env.authenticatedContext("officer", { police: true });
+
+    await assertSucceeds(
+      setDoc(
+        doc(alice.firestore(), "contactReports/report1"),
+        contactData("alice")
+      )
+    );
+    await assertFails(
+      setDoc(
+        doc(alice.firestore(), "contactReports/report2"),
+        contactData("bob")
+      )
+    );
+    await assertSucceeds(
+      getDoc(doc(alice.firestore(), "contactReports/report1"))
+    );
+    await assertFails(getDoc(doc(bob.firestore(), "contactReports/report1")));
+    await assertSucceeds(
+      getDoc(doc(officer.firestore(), "contactReports/report1"))
+    );
+  });
+});
+
+describe("Storage rules", () => {
+  it("allows only the owner to upload, read, and delete a licence file", async () => {
+    const alice = env.authenticatedContext("alice");
+    const bob = env.authenticatedContext("bob");
+    const officer = env.authenticatedContext("officer", { police: true });
+    const anon = env.unauthenticatedContext();
+    const alicePath = "licenses/alice/license.png";
+
+    await assertSucceeds(
+      uploadBytes(
+        storageRef(alice.storage(bucketUrl), alicePath),
+        new Blob(["png"], { type: "image/png" }),
+        { contentType: "image/png" }
+      )
+    );
+    await assertFails(
+      uploadBytes(
+        storageRef(alice.storage(bucketUrl), alicePath),
+        new Blob([new Uint8Array(6 * 1024 * 1024)], { type: "image/png" }),
+        { contentType: "image/png" }
+      )
+    );
+    await assertFails(
+      uploadBytes(
+        storageRef(alice.storage(bucketUrl), "licenses/alice/other.png"),
+        new Blob(["png"], { type: "image/png" }),
+        { contentType: "image/png" }
+      )
+    );
+    await assertFails(
+      uploadBytes(
+        storageRef(bob.storage(bucketUrl), alicePath),
+        new Blob(["png"], { type: "image/png" }),
+        { contentType: "image/png" }
+      )
+    );
+    await assertFails(
+      uploadBytes(
+        storageRef(anon.storage(bucketUrl), alicePath),
+        new Blob(["png"], { type: "image/png" }),
+        { contentType: "image/png" }
+      )
+    );
+    await assertFails(
+      getMetadata(storageRef(bob.storage(bucketUrl), alicePath))
+    );
+    await assertSucceeds(
+      getMetadata(storageRef(officer.storage(bucketUrl), alicePath))
+    );
+    await assertFails(
+      deleteObject(storageRef(bob.storage(bucketUrl), alicePath))
+    );
+    await assertSucceeds(
+      deleteObject(storageRef(alice.storage(bucketUrl), alicePath))
+    );
+  });
+});
+
+describe("Realtime Database rules", () => {
+  it("only lets a signed-in user write and read their own buzzer", async () => {
+    const alice = env.authenticatedContext("alice");
+    const bob = env.authenticatedContext("bob");
+    const aliceDb = alice.database(databaseUrl);
+    const bobDb = bob.database(databaseUrl);
+
+    await assertSucceeds(
+      databaseSet(databaseRef(aliceDb, "buzzers/alice"), {
+        active: true,
+        updatedAt: Date.now(),
+        userUid: "alice",
+      })
+    );
+    await assertSucceeds(databaseGet(databaseRef(aliceDb, "buzzers/alice")));
+    await assertFails(
+      databaseSet(databaseRef(bobDb, "buzzers/alice"), {
+        active: true,
+        updatedAt: Date.now(),
+        userUid: "alice",
+      })
+    );
+    await assertFails(databaseGet(databaseRef(bobDb, "buzzers/alice")));
+  });
+});

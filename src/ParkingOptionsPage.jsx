@@ -1,57 +1,48 @@
-// src/pages/ParkingOptionsPage.jsx
-import { useLocation, useParams, useNavigate } from "react-router-dom";
-import "./parking-options.css";
+import { useNavigate, useParams } from "react-router-dom";
+import { parkingIdFromName } from "./utils/parking";
+import { useLanguage } from "./LanguageContext";
+import { createT } from "./i18n";
 
-function ParkingOptionsPage() {
+export default function ParkingOptionsPage() {
   const { hotspot } = useParams();
-  const { state } = useLocation();
   const navigate = useNavigate();
+  const { language } = useLanguage();
+  const t = createT(language);
+  const parkingId = parkingIdFromName(hotspot);
 
-  const hotspotName =
-    state?.hotspotName || decodeURIComponent(hotspot || "");
-
-  const handleParkVehicle = () => {
-    navigate("/parking/parking-admin/vehicles", {
-      state: { parkingContextId: hotspotName, title: hotspotName },
-    });
-  };
-
-  const handleCreateParking = () => {
-    navigate("/parking/parking-admin/slots", {
-      state: { parkingContextId: hotspotName, title: hotspotName },
-    });
-  };
+  const options = [
+    { id: parkingId, label: t("parking_options_main"), type: "public", typeLabel: t("parking_filter_public") },
+    { id: `${parkingId}-open`, label: t("parking_options_open"), type: "open", typeLabel: t("parking_filter_open") },
+    { id: `${parkingId}-private`, label: t("parking_options_private"), type: "private", typeLabel: t("parking_filter_private") },
+  ];
 
   return (
-    <div className="parking-options-shell animate-fade-in">
-      <h1 className="parking-options-title">
-        {hotspotName || "Selected hotspot"}
-      </h1>
-      <p className="parking-options-subtitle">
-        What would you like to do at this location?
-      </p>
+    <div className="admin-panel">
+      <div className="admin-panel-header">
+        <div>
+          <h1 className="admin-title">{t("parking_options_title")}</h1>
+          <p className="admin-subtitle">
+            {t("parking_options_subtitle", { hotspot })}
+          </p>
+        </div>
+      </div>
 
-      <div className="parking-options-grid">
-        <button
-          className="parking-option-card primary"
-          onClick={handleParkVehicle}
-        >
-          <div className="parking-option-icon">🚗</div>
-          <h2>Park a Vehicle</h2>
-          <p>Find and book a real-time parking slot at this hotspot.</p>
-        </button>
-
-        <button
-          className="parking-option-card"
-          onClick={handleCreateParking}
-        >
-          <div className="parking-option-icon">🅿️</div>
-          <h2>Create Parking</h2>
-          <p>Set up or manage parking slots for this hotspot as an admin.</p>
-        </button>
+      <div className="slot-list">
+        {options.map((option) => (
+          <button
+            key={option.id}
+            className="slot-card slot-card--vacant"
+            onClick={() =>
+              navigate(`/dashboard/${encodeURIComponent(option.id)}`, {
+                state: { id: option.id, name: option.label, type: option.type, hotspot },
+              })
+            }
+          >
+            {option.label}
+            <div style={{ fontSize: 12, marginTop: 6 }}>{option.typeLabel}</div>
+          </button>
+        ))}
       </div>
     </div>
   );
 }
-
-export default ParkingOptionsPage;

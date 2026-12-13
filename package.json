@@ -1,22 +1,39 @@
 {
   "name": "speedo",
   "private": true,
-  "version": "0.0.0",
+  "version": "0.1.0",
   "type": "module",
+  "description": "Speedo: Solapur ride-sharing, traffic, parking, and emergency-assistance web app",
+  "license": "ISC",
+  "engines": {
+    "node": ">=22"
+  },
   "scripts": {
     "dev": "vite",
+    "dev:api": "node backend/server.cjs",
+    "dev:all": "concurrently -k -n api,web -c blue,green \"npm:dev:api\" \"npm:dev\"",
     "build": "vite build",
+    "start": "node backend/server.cjs",
+    "preview": "vite preview",
     "lint": "eslint .",
-    "preview": "vite preview"
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "test:i18n": "node scripts/check-i18n.mjs",
+    "test:rules": "firebase emulators:exec --project demo-speedo --only firestore,storage,database \"npm run test:rules:run\"",
+    "test:rules:run": "vitest run --config vitest.rules.config.js",
+    "emulators": "firebase emulators:start --project demo-speedo",
+    "claim:role": "node scripts/set-claim.mjs",
+    "check": "npm run lint && npm run test:i18n && npm run test && npm run build"
   },
   "dependencies": {
-    "cors": "^2.8.6",
+    "chart.js": "^4.6.3",
     "dotenv": "^17.3.1",
     "express": "^5.2.1",
+    "express-rate-limit": "^8.7.6",
     "firebase": "^12.9.0",
-    "firebase-tools": "^15.6.0",
+    "firebase-admin": "^14.6.0",
+    "helmet": "^9.0.0",
     "leaflet": "^1.9.4",
-    "node-fetch": "^3.3.2",
     "react": "^19.2.0",
     "react-dom": "^19.2.0",
     "react-leaflet": "^5.0.0",
@@ -24,18 +41,24 @@
   },
   "devDependencies": {
     "@eslint/js": "^9.39.1",
+    "@firebase/rules-unit-testing": "^5.0.2",
+    "@testing-library/jest-dom": "^8.0.0",
+    "@testing-library/react": "^16.3.3",
+    "@testing-library/user-event": "^14.6.15",
     "@types/react": "^19.2.7",
     "@types/react-dom": "^19.2.3",
     "@vitejs/plugin-react": "^5.1.1",
+    "concurrently": "^10.1.0",
     "eslint": "^9.39.1",
+    "eslint-plugin-react": "^7.37.5",
     "eslint-plugin-react-hooks": "^7.0.1",
     "eslint-plugin-react-refresh": "^0.4.24",
+    "firebase-tools": "^15.39.0",
     "globals": "^16.5.0",
-    "vite": "^7.3.1"
-  },
-  "description": "This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.",
-  "main": "eslint.config.js",
-  "keywords": [],
-  "author": "",
-  "license": "ISC"
+    "jsdom": "^31.3.0",
+    "remixicon": "^4.9.1",
+    "supertest": "^7.3.2",
+    "vite": "^7.3.1",
+    "vitest": "^5.1.2"
+  }
 }

@@ -1,52 +1,188 @@
-/* Global Animations & Utilities */
-.animate-fade-in {
-  animation: fadeIn 0.4s ease-out forwards;
+.status-page {
+  min-height: 60vh;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  padding: 48px 24px;
+  text-align: center;
+  color: var(--text);
 }
 
-.animate-slide-up {
-  opacity: 0;
-  animation: slideUp 0.6s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+.status-page h1 {
+  margin: 0;
+  font-size: clamp(1.8rem, 4vw, 2.8rem);
 }
 
-.hover-glow {
-  transition: box-shadow 0.2s ease, transform 0.2s ease;
+.status-page p {
+  margin: 0;
+  color: var(--muted-text);
 }
 
-.hover-glow:hover {
-  transform: translateY(-2px);
-  box-shadow: 0 8px 24px rgba(59, 130, 246, 0.3);
+.status-page-link {
+  margin-top: 12px;
+  padding: 10px 18px;
+  border-radius: 9999px;
+  background: var(--accent);
+  color: #ffffff;
+  text-decoration: none;
+  font-weight: 700;
 }
 
-@keyframes fadeIn {
-  0% { opacity: 0; }
-  100% { opacity: 1; }
+.admin-panel {
+  width: min(1120px, calc(100% - 32px));
+  margin: 24px auto;
+  padding: 24px;
+  border: 1px solid var(--card-border);
+  border-radius: 18px;
+  background: var(--card-bg);
+  color: var(--text);
+  box-shadow: 0 16px 40px rgba(15, 23, 42, 0.08);
 }
 
-@keyframes slideUp {
-  0% { opacity: 0; transform: translateY(20px); }
-  100% { opacity: 1; transform: translateY(0); }
+.admin-panel-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 20px;
 }
 
-/* Base interactive elements polish */
-button, select, input {
-  transition: all 0.2s ease-in-out;
-}
-button:active:not(:disabled) {
-  transform: scale(0.97) translateY(0);
+.admin-title {
+  margin: 0;
+  font-size: 1.6rem;
 }
 
-/* Scrollbar polish */
-::-webkit-scrollbar {
-  width: 8px;
-  height: 8px;
+.admin-subtitle {
+  margin: 4px 0 0;
+  color: var(--muted-text);
 }
-::-webkit-scrollbar-track {
-  background: rgba(0,0,0,0.02);
+
+.admin-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 14px;
 }
-::-webkit-scrollbar-thumb {
-  background: rgba(0,0,0,0.15);
-  border-radius: 4px;
+
+.admin-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-weight: 600;
 }
-::-webkit-scrollbar-thumb:hover {
-  background: rgba(0,0,0,0.25);
+
+.admin-input,
+.admin-select {
+  width: 100%;
+  padding: 10px 12px;
+  border: 1px solid var(--card-border);
+  border-radius: 10px;
+  background: var(--bg-soft);
+  color: var(--text);
+}
+
+.admin-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin: 18px 0;
+}
+
+.admin-btn {
+  padding: 10px 16px;
+  border: 0;
+  border-radius: 10px;
+  background: var(--accent);
+  color: #ffffff;
+  font-weight: 700;
+}
+
+.admin-btn:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.admin-btn--secondary {
+  background: #475569;
+}
+
+.admin-btn--danger {
+  background: var(--danger);
+}
+
+.slot-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(130px, 1fr));
+  gap: 12px;
+  margin-top: 20px;
+}
+
+.slot-card {
+  padding: 16px;
+  border: 1px solid var(--card-border);
+  border-radius: 12px;
+  text-align: center;
+  font-weight: 700;
+}
+
+.slot-card--occupied {
+  border-color: #fecaca;
+  background: rgba(220, 38, 38, 0.08);
+  color: #b91c1c;
+}
+
+.slot-card--vacant {
+  border-color: #bbf7d0;
+  background: rgba(22, 163, 74, 0.08);
+  color: #15803d;
+}
+
+.admin-table-wrapper {
+  overflow-x: auto;
+  margin-top: 18px;
+  border: 1px solid var(--card-border);
+  border-radius: 12px;
+}
+
+.admin-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.94rem;
+}
+
+.admin-table th,
+.admin-table td {
+  padding: 12px;
+  border-bottom: 1px solid var(--card-border);
+  text-align: left;
+  white-space: nowrap;
+}
+
+.admin-table th {
+  background: var(--bg-soft);
+}
+
+.admin-empty {
+  padding: 24px;
+  color: var(--muted-text);
+  text-align: center;
+}
+
+.status-pill {
+  display: inline-block;
+  padding: 4px 10px;
+  border-radius: 9999px;
+  font-size: 0.8rem;
+  font-weight: 700;
+}
+
+.status-pill--active {
+  background: rgba(22, 163, 74, 0.12);
+  color: #15803d;
+}
+
+.status-pill--inactive {
+  background: rgba(100, 116, 139, 0.14);
+  color: var(--muted-text);
 }

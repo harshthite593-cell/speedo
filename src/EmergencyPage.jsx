@@ -1,15 +1,40 @@
-// src/pages/EmergencyPage.jsx
 import { useState } from "react";
-import { rtdb, ref, set } from "./Firebase";
+import { ref, set } from "firebase/database";
+import { rtdb } from "./Firebase";
+import { useAuth } from "./contexts/AuthContext";
+import { useToast } from "./ToastContext";
+import { useLanguage } from "./LanguageContext";
+import { createT } from "./i18n";
 import "./emergency.css";
 
-function EmergencyPage() {
+export default function EmergencyPage() {
+  const { user } = useAuth();
+  const { showToast } = useToast();
+  const { language } = useLanguage();
+  const t = createT(language);
   const [active, setActive] = useState(false);
+  const [busy, setBusy] = useState(false);
 
-  const toggleEmergency = () => {
-    const newState = !active;
-    setActive(newState);
-    set(ref(rtdb, "buzzer"), newState ? "ON" : "OFF");
+  const toggleEmergency = async () => {
+    if (!user || busy) return;
+    const nextState = !active;
+    setBusy(true);
+    try {
+      await set(ref(rtdb, `buzzers/${user.uid}`), {
+        active: nextState,
+        updatedAt: Date.now(),
+        userUid: user.uid,
+      });
+      setActive(nextState);
+      showToast(
+        nextState ? t("emergency_activated") : t("emergency_cleared"),
+        nextState ? "error" : "success"
+      );
+    } catch {
+      showToast(t("emergency_update_error"), "error");
+    } finally {
+      setBusy(false);
+    }
   };
 
   return (
@@ -17,13 +42,11 @@ function EmergencyPage() {
       <div className="em-panel">
         <div className="em-title">
           <div className="em-logo">🏍</div>
-          <h1>SPEEDO</h1>
+          <h1>{t("emergency_title")}</h1>
         </div>
 
-        <div
-          className={`em-status-box${active ? " em-status-active" : ""}`}
-        >
-          {active ? "🚨 Emergency Alert Activated" : "Emergency System Standby"}
+        <div className={`em-status-box${active ? " em-status-active" : ""}`}>
+          {active ? t("emergency_active") : t("emergency_standby")}
         </div>
 
         <label className="em-switch">
@@ -31,15 +54,15 @@ function EmergencyPage() {
             type="checkbox"
             checked={active}
             onChange={toggleEmergency}
+            disabled={busy}
+            aria-label={t("emergency_toggle")}
           />
           <span className="em-slider" />
         </label>
 
-        <div className="em-label">Emergency Control</div>
-        <div className="em-footer">Vehicle Emergency Monitoring System</div>
+        <div className="em-label">{t("emergency_control")}</div>
+        <div className="em-footer">{t("emergency_footer")}</div>
       </div>
     </div>
   );
 }
-
-export default EmergencyPage;

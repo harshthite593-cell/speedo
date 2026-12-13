@@ -1,62 +1,50 @@
-// src/pages/PoliceRiderVerifyPage.jsx
 import { useEffect, useState } from "react";
+import { collection, getDocs, limit, query } from "firebase/firestore";
 import { db } from "./Firebase";
-import {
-  collection,
-  query,
-  where,
-  getDocs,
-  doc,
-  updateDoc,
-  serverTimestamp,
-} from "firebase/firestore";
 import "./traffic.css";
 import { useToast } from "./ToastContext";
 import { useLanguage } from "./LanguageContext";
 import { createT } from "./i18n";
+import { useAuth } from "./contexts/AuthContext";
 import { useNavigate } from "react-router-dom";
+import { setRiderVerificationStatus } from "./services/profiles";
 
-function PoliceRiderVerifyPage() {
+export default function PoliceRiderVerifyPage() {
   const [loading, setLoading] = useState(true);
   const [riders, setRiders] = useState([]);
   const { showToast } = useToast();
   const { language } = useLanguage();
   const t = createT(language);
+  const { user } = useAuth();
   const navigate = useNavigate();
 
   useEffect(() => {
+    let cancelled = false;
     const load = async () => {
       try {
-        // If you store role, keep this where("role","==","rider")
-        const q = query(collection(db, "users"));
-        const snap = await getDocs(q);
-        const allUsers = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
-
-        // Keep only riders that are NOT verified:
-        // - riderVerificationStatus is not "verified"
-        // - includes undefined / missing field
+        const snapshot = await getDocs(query(collection(db, "users"), limit(50)));
+        const allUsers = snapshot.docs.map((item) => ({ id: item.id, ...item.data() }));
         const notVerified = allUsers.filter(
-          (u) => u.riderVerificationStatus !== "verified"
+          (rider) => rider.riderVerificationStatus !== "verified"
         );
-
-        setRiders(notVerified);
+        if (!cancelled) setRiders(notVerified);
       } catch {
-        showToast(t("police_riders_load_error"), "error");
+        if (!cancelled) showToast(t("police_riders_load_error"), "error");
       } finally {
-        setLoading(false);
+        if (!cancelled) setLoading(false);
       }
     };
 
     load();
+    return () => {
+      cancelled = true;
+    };
   }, [showToast, t]);
 
   const handleUpdate = async (rider, status) => {
     try {
-      await updateDoc(doc(db, "users", rider.id), {
-        riderVerificationStatus: status,
-        riderVerifiedAt: status === "verified" ? serverTimestamp() : null,
-      });
-      setRiders((prev) => prev.filter((r) => r.id !== rider.id));
+      await setRiderVerificationStatus(rider, status, user.uid);
+      setRiders((current) => current.filter((item) => item.id !== rider.id));
       showToast(
         status === "verified"
           ? t("police_rider_verified_toast")
@@ -72,28 +60,17 @@ function PoliceRiderVerifyPage() {
     <div className="traffic-page">
       <div className="traffic-card traffic-card--wide">
         <div className="traffic-header">
-          <h1 className="traffic-title">
-            {t("police_riders_page_title")}
-          </h1>
-          <p className="traffic-subtitle">
-            {t("police_riders_page_subtitle")}
-          </p>
-          <button
-            className="traffic-btn-secondary traffic-btn-verify"
-            onClick={() => navigate(-1)}
-          >
+          <h1 className="traffic-title">{t("police_riders_page_title")}</h1>
+          <p className="traffic-subtitle">{t("police_riders_page_subtitle")}</p>
+          <button className="traffic-btn-secondary traffic-btn-verify" onClick={() => navigate(-1)}>
             {t("police_riders_back")}
           </button>
         </div>
 
         {loading ? (
-          <p className="police-riders-empty">
-            {t("police_riders_loading")}
-          </p>
+          <p className="police-riders-empty">{t("police_riders_loading")}</p>
         ) : riders.length === 0 ? (
-          <p className="police-riders-empty">
-            {t("police_riders_empty")}
-          </p>
+          <p className="police-riders-empty">{t("police_riders_empty")}</p>
         ) : (
           <div className="police-riders-list">
             {riders.map((rider) => (
@@ -103,45 +80,29 @@ function PoliceRiderVerifyPage() {
                     {rider.username || rider.name || rider.email || rider.id}
                   </p>
                   <p className="police-rider-line">
-                    {t("police_rider_email")}{" "}
-                    <span>{rider.email || t("police_rider_not_provided")}</span>
+                    {t("police_rider_email")} <span>{rider.email || t("police_rider_not_provided")}</span>
                   </p>
                   <p className="police-rider-line">
-                    {t("police_rider_phone")}{" "}
-                    <span>{rider.phone || t("police_rider_not_provided")}</span>
+                    {t("police_rider_phone")} <span>{rider.phone || t("police_rider_not_provided")}</span>
                   </p>
                   <p className="police-rider-line">
-                    {t("police_rider_gender")}{" "}
-                    <span>
-                      {rider.gender || t("police_rider_not_provided")}
-                    </span>
+                    {t("police_rider_gender")} <span>{rider.gender || t("police_rider_not_provided")}</span>
                   </p>
                   <p className="police-rider-line">
-                    {t("police_rider_vehicle")}{" "}
-                    <span>
-                      {rider.vehicleRegNo ||
-                        t("police_rider_not_provided")}
-                    </span>
+                    {t("police_rider_vehicle")} <span>{rider.vehicleRegNo || t("police_rider_not_provided")}</span>
                   </p>
                   {rider.riderVerificationStatus && (
                     <p className="police-rider-line">
-                      {t("police_rider_status")}{" "}
-                      <span>{rider.riderVerificationStatus}</span>
+                      {t("police_rider_status")} <span>{rider.riderVerificationStatus}</span>
                     </p>
                   )}
                 </div>
 
                 <div className="police-rider-actions">
-                  <button
-                    className="btn-primary btn-primary--sm"
-                    onClick={() => handleUpdate(rider, "verified")}
-                  >
+                  <button className="btn-primary btn-primary--sm" onClick={() => handleUpdate(rider, "verified")}>
                     {t("police_rider_accept")}
                   </button>
-                  <button
-                    className="btn-secondary btn-secondary--danger"
-                    onClick={() => handleUpdate(rider, "rejected")}
-                  >
+                  <button className="btn-secondary btn-secondary--danger" onClick={() => handleUpdate(rider, "rejected")}>
                     {t("police_rider_reject")}
                   </button>
                 </div>
@@ -153,5 +114,3 @@ function PoliceRiderVerifyPage() {
     </div>
   );
 }
-
-export default PoliceRiderVerifyPage;

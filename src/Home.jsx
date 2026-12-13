@@ -1,35 +1,40 @@
-// src/pages/Home.jsx
-import React, { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { NavLink, useNavigate } from "react-router-dom";
-import { signOut } from "firebase/auth";
-import { auth, db } from "./Firebase";
+import {
+  collection,
+  getCountFromServer,
+  limit,
+  onSnapshot,
+  orderBy,
+  query,
+} from "firebase/firestore";
+import { db } from "./Firebase";
 import "./home.css";
 import { useToast } from "./ToastContext";
 import { useLanguage } from "./LanguageContext";
 import { createT } from "./i18n";
+import { useAuth } from "./contexts/AuthContext";
+import { isActiveTraffic, trafficPlace } from "./utils/traffic";
 
-import {
-  collection,
-  onSnapshot,
-  query,
-  orderBy,
-  limit,
-} from "firebase/firestore";
+const CARBON_KG_PER_RIDE = 0.01;
+const FUEL_LITRES_PER_RIDE = 0.05;
 
-const Home = () => {
+export default function Home() {
   const navigate = useNavigate();
   const { showToast } = useToast();
+  const { user, signOutUser } = useAuth();
   const { language } = useLanguage();
   const t = createT(language);
 
-  // Live city snapshot (top 3 hotspots)
-  const [hotspots, setHotspots] = useState([
-    { place: t("snapshot_hotspot_1"), level: "high" },
-    { place: t("snapshot_hotspot_2"), level: "medium" },
-    { place: t("snapshot_hotspot_3"), level: "low" },
-  ]);
-
-  // Impact stats
+  const fallbackHotspots = useMemo(
+    () => [
+      { place: t("snapshot_hotspot_1"), level: "high" },
+      { place: t("snapshot_hotspot_2"), level: "medium" },
+      { place: t("snapshot_hotspot_3"), level: "low" },
+    ],
+    [t]
+  );
+  const [hotspots, setHotspots] = useState(fallbackHotspots);
   const [totalRides, setTotalRides] = useState(0);
   const [totalUsers, setTotalUsers] = useState(0);
   const [carbonSavedKg, setCarbonSavedKg] = useState(0);
@@ -37,80 +42,71 @@ const Home = () => {
 
   const handleLogout = async () => {
     try {
-      await signOut(auth);
-      showToast("Logged out from Speedo.", "success");
-      navigate("/login");
+      await signOutUser();
+      showToast(t("nav_logout_success"), "success");
+      navigate("/");
     } catch {
-      showToast("Error logging out. Please try again.", "error");
+      showToast(t("nav_logout_error"), "error");
     }
   };
 
-  const handleGoToProfile = () => {
-    const user = auth.currentUser;
-    if (!user) {
-      showToast(t("profile_login_first"), "error");
-      return;
-    }
-    navigate("/profile");
-  };
-
-  // Subscribe to top 3 trafficUpdates in realtime
   useEffect(() => {
-    const qTraffic = query(
+    const trafficQuery = query(
       collection(db, "trafficUpdates"),
       orderBy("createdAt", "desc"),
-      limit(3)
+      limit(10)
     );
 
-    const unsub = onSnapshot(qTraffic, (snap) => {
-      if (snap.empty) return;
-      const list = snap.docs.map((d) => ({
-        id: d.id,
-        ...(d.data() || {}),
-      }));
+    const unsubscribe = onSnapshot(
+      trafficQuery,
+      (snapshot) => {
+        const active = snapshot.docs
+          .map((item) => ({ id: item.id, ...(item.data() || {}) }))
+          .filter((item) => isActiveTraffic(item))
+          .slice(0, 3);
 
-      setHotspots(
-        list.map((item, idx) => ({
-          place: item.place || t(`snapshot_hotspot_${idx + 1}`),
-          level: item.level || (idx === 0 ? "high" : idx === 1 ? "medium" : "low"),
-        }))
-      );
-    });
+        if (active.length === 0) {
+          setHotspots(fallbackHotspots);
+          return;
+        }
+        setHotspots(
+          active.map((item, index) => ({
+            place: trafficPlace(item) || t(`snapshot_hotspot_${index + 1}`),
+            level: item.level || (index === 0 ? "high" : index === 1 ? "medium" : "low"),
+          }))
+        );
+      },
+      () => showToast(t("home_traffic_load_error"), "error")
+    );
 
-    return () => unsub();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [language]); // so fallback text re-evaluates if language changes
+    return () => unsubscribe();
+  }, [t, fallbackHotspots, showToast]);
 
-  // Subscribe to routes + users to compute stats
   useEffect(() => {
-    // Rides
-    const qRoutes = collection(db, "routes");
-    const unsubRoutes = onSnapshot(qRoutes, (snap) => {
-      const count = snap.size;
-      setTotalRides(count);
-      // approx: 0.01 kg per ride if your example is 10 rides = 0.1 kg
-      const carbon = count * 0.01;
-      // approx: 0.05 L per ride if 10 rides = 0.5 L
-      const fuel = count * 0.05;
-      setCarbonSavedKg(carbon);
-      setFuelSavedL(fuel);
-    });
-
-    // Users
-    const qUsers = collection(db, "users");
-    const unsubUsers = onSnapshot(qUsers, (snap) => {
-      setTotalUsers(snap.size);
-    });
+    let cancelled = false;
+    Promise.all([
+      getCountFromServer(collection(db, "routes")),
+      getCountFromServer(collection(db, "riderProfiles")),
+    ])
+      .then(([routesCount, usersCount]) => {
+        if (cancelled) return;
+        const rides = routesCount.data().count;
+        setTotalRides(rides);
+        setTotalUsers(usersCount.data().count);
+        setCarbonSavedKg(rides * CARBON_KG_PER_RIDE);
+        setFuelSavedL(rides * FUEL_LITRES_PER_RIDE);
+      })
+      .catch(() => {
+        if (!cancelled) showToast(t("home_stats_load_error"), "error");
+      });
 
     return () => {
-      unsubRoutes();
-      unsubUsers();
+      cancelled = true;
     };
-  }, []);
+  }, [showToast, t]);
 
   return (
     <div className="home-page animate-fade-in">
-      {/* 2. Hero section */}
       <section id="hero" className="hero-section">
         <div className="hero-left">
           <p className="hero-kicker">Maharashtra, India</p>
@@ -124,19 +120,12 @@ const Home = () => {
             <NavLink to="/riderpage" className="hero-btn hero-btn-secondary">
               {t("start_rider")}
             </NavLink>
-
             <NavLink
-              to="/profile"
+              to={user ? "/profile" : "/login"}
+              state={user ? undefined : { from: "/profile" }}
               className="hero-btn hero-btn-profile"
-              onClick={(e) => {
-                const user = auth.currentUser;
-                if (!user) {
-                  e.preventDefault();
-                  showToast(t("profile login first"), "error");
-                }
-              }}
             >
-              {t("Profile")}
+              {t("profile_nav_label")}
             </NavLink>
           </div>
 
@@ -159,7 +148,6 @@ const Home = () => {
         </div>
       </section>
 
-      {/* 3. How Speedo helps your city */}
       <section id="helps-city" className="helps-section">
         <h2 className="section-title">{t("helps_title")}</h2>
         <div className="helps-grid">
@@ -182,7 +170,6 @@ const Home = () => {
         </div>
       </section>
 
-      {/* 4. Live city snapshot – now from Firestore */}
       <section id="traffic-map" className="snapshot-section">
         <div className="snapshot-left">
           <h2 className="section-title">{t("snapshot_title")}</h2>
@@ -212,12 +199,9 @@ const Home = () => {
         </div>
       </section>
 
-      {/* 5. Safety & emergency strip */}
       <section className="safety-strip">
         <div className="safety-strip-left">
-          <h2 className="section-title safety-strip-title">
-            {t("safety_title")}
-          </h2>
+          <h2 className="section-title safety-strip-title">{t("safety_title")}</h2>
           <ul className="safety-strip-list">
             <li>{t("safety_point_1")}</li>
             <li>{t("safety_point_2")}</li>
@@ -228,17 +212,13 @@ const Home = () => {
           <p className="safety-strip-caption">{t("safety_preview")}</p>
           <div className="safety-strip-card">
             <p className="safety-strip-ride">{t("safety_current_ride")}</p>
-            <button className="safety-strip-btn">
-             <NavLink to="emergency" className="roles-btn">
-  {t("roles_panel_button")}
-</NavLink>
-
-            </button>
+            <NavLink to="/emergency" className="safety-strip-btn roles-btn">
+              {t("roles_panel_button")}
+            </NavLink>
           </div>
         </div>
       </section>
 
-      {/* 6. How it works */}
       <section id="how-it-works" className="how-section">
         <h2 className="section-title">{t("how_title")}</h2>
         <div className="how-grid">
@@ -261,7 +241,6 @@ const Home = () => {
         </div>
       </section>
 
-      {/* 7. Speedo impact stats – now from Firestore */}
       <section id="speedo-stats" className="stats-section">
         <h2 className="section-title">{t("stats_title")}</h2>
         <div className="stats-grid">
@@ -274,35 +253,27 @@ const Home = () => {
             <div className="stat-label">{t("stats_rides")}</div>
           </div>
           <div className="stat-card">
-            <div className="stat-value">
-              {carbonSavedKg.toFixed(2)} kg
-            </div>
+            <div className="stat-value">{carbonSavedKg.toFixed(2)} kg</div>
             <div className="stat-label">{t("stats_carbon")}</div>
           </div>
           <div className="stat-card">
-            <div className="stat-value">
-              {fuelSavedL.toFixed(2)} L
-            </div>
+            <div className="stat-value">{fuelSavedL.toFixed(2)} L</div>
             <div className="stat-label">{t("stats_fuel")}</div>
           </div>
         </div>
         <p className="stats-note">{t("stats_note")}</p>
       </section>
 
-      {/* 8. Rewards & gifts teaser */}
       <section className="rewards-section">
         <h2 className="section-title">{t("rewards_title")}</h2>
         <p className="section-subtitle">{t("rewards_subtitle")}</p>
         <div className="rewards-card">
           <p className="rewards-label">{t("rewards_label")}</p>
-          <div className="rewards-bar">
-            <div className="rewards-bar-fill" />
-          </div>
+          <div className="rewards-bar"><div className="rewards-bar-fill" /></div>
           <p className="rewards-progress">{t("rewards_progress")}</p>
         </div>
       </section>
 
-      {/* 9. Role-based entry */}
       <section className="roles-section">
         <h2 className="section-title">{t("roles_title")}</h2>
         <div className="roles-grid">
@@ -320,7 +291,6 @@ const Home = () => {
         </div>
       </section>
 
-      {/* 10. Footer + logout */}
       <footer id="contact" className="footer">
         <div className="footer-inner">
           <div className="footer-brand">
@@ -328,12 +298,8 @@ const Home = () => {
             <p className="footer-text">{t("footer_tagline")}</p>
           </div>
           <div className="footer-links">
-            <a href="#hero" className="footer-link">
-              About
-            </a>
-            <a href="#contact" className="footer-link">
-              Contact
-            </a>
+            <a href="#hero" className="footer-link">{t("home_about")}</a>
+            <a href="#contact" className="footer-link">{t("home_contact")}</a>
             <span className="footer-link">{t("footer_privacy")}</span>
             <span className="footer-link">{t("footer_terms")}</span>
           </div>
@@ -344,14 +310,14 @@ const Home = () => {
           </div>
         </div>
 
-        <div className="footer-logout">
-          <button className="logout-btn" onClick={handleLogout}>
-            Logout from Speedo
-          </button>
-        </div>
+        {user && (
+          <div className="footer-logout">
+            <button className="logout-btn" onClick={handleLogout}>
+              {t("home_logout")}
+            </button>
+          </div>
+        )}
       </footer>
     </div>
   );
-};
-
-export default Home;
+}
