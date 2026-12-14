@@ -1,5 +1,6 @@
 import { supplementalTranslations } from "./i18nSupplemental.js";
 import { uiTranslations } from "./i18nUi.js";
+import { aiTranslations } from "./i18nAi.js";
 
 // i18n.js
 export const translations = {
@@ -1289,6 +1290,10 @@ for (const language of Object.keys(supplementalTranslations)) {
 
 for (const language of Object.keys(uiTranslations)) {
   Object.assign(translations[language], uiTranslations[language]);
+}
+
+for (const language of Object.keys(aiTranslations)) {
+  Object.assign(translations[language], aiTranslations[language]);
 }
 
 const translationCache = new Map();

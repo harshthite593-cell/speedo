@@ -9,6 +9,7 @@ import {
   searchVoiceRoutes,
 } from "../services/rides";
 import {
+  canonicalVoicePlace,
   extractRideLocations,
   formatRidePrice,
   isAffirmativeCommand,
@@ -25,7 +26,7 @@ const RECOGNITION_LANGS = {
 
 export default function VoiceRideAssistant() {
   const { language } = useLanguage();
-  const { user } = useAuth();
+  const { user, getIdToken } = useAuth();
   const booking = useBookingCelebration() || {};
   const { celebrateBooking, requestNotificationPermission } = booking;
   const t = createT(language);
@@ -47,6 +48,7 @@ export default function VoiceRideAssistant() {
   const stageRef = useRef(stage);
   const offerRef = useRef(offer);
   const userRef = useRef(user);
+  const getIdTokenRef = useRef(getIdToken);
   const tRef = useRef(t);
   const celebrateRef = useRef(celebrateBooking);
   const busyRef = useRef(busy);
@@ -70,6 +72,10 @@ export default function VoiceRideAssistant() {
   useEffect(() => {
     userRef.current = user;
   }, [user]);
+
+  useEffect(() => {
+    getIdTokenRef.current = getIdToken;
+  }, [getIdToken]);
 
   useEffect(() => {
     tRef.current = t;
@@ -233,6 +239,75 @@ export default function VoiceRideAssistant() {
     updateOffer(null);
   }, [botSay, updateOffer, updateStage]);
 
+  const runAiCommand = useCallback(
+    async (text) => {
+      setBusy(true);
+      busyRef.current = true;
+      let action = { type: "repeat" };
+
+      try {
+        if (!userRef.current || !getIdTokenRef.current) {
+          action = { type: "login" };
+        } else {
+          const token = await getIdTokenRef.current();
+          if (!token) {
+            action = { type: "login" };
+          } else {
+            const response = await fetch("/api/ai/command", {
+              method: "POST",
+              headers: {
+                "Content-Type": "application/json",
+                Authorization: `Bearer ${token}`,
+              },
+              body: JSON.stringify({ message: text, language }),
+            });
+            if (!response.ok) throw new Error("AI command failed");
+            const payload = await response.json();
+            const startArea = canonicalVoicePlace(payload.startArea || "");
+            const endArea = canonicalVoicePlace(payload.endArea || "");
+
+            if (payload.safetySignal?.triggered) {
+              action = { type: "safety" };
+            } else if (payload.cancel || payload.intent === "cancel") {
+              action = { type: "cancel" };
+            } else if (payload.confirm && stageRef.current === "awaiting_confirmation") {
+              action = { type: "book" };
+            } else if (startArea && endArea) {
+              action = { type: "search", startArea, endArea };
+            }
+          }
+        }
+      } catch {
+        action = { type: "repeat" };
+      } finally {
+        setBusy(false);
+        busyRef.current = false;
+      }
+
+      const currentT = tRef.current;
+      switch (action.type) {
+        case "login":
+          botSay(currentT("voice_ride_login_required"));
+          break;
+        case "safety":
+          botSay(currentT("voice_ride_safety_detected"));
+          break;
+        case "cancel":
+          cancelOffer();
+          break;
+        case "book":
+          bookRide();
+          break;
+        case "search":
+          searchRide(action.startArea, action.endArea);
+          break;
+        default:
+          botSay(currentT("voice_ride_repeat"));
+      }
+    },
+    [bookRide, botSay, cancelOffer, language, searchRide]
+  );
+
   const handleCommand = useCallback(
     (rawText) => {
       const text = String(rawText || "").trim();
@@ -258,9 +333,9 @@ export default function VoiceRideAssistant() {
         botSay(currentT("voice_ride_confirm_prompt"));
         return;
       }
-      botSay(currentT("voice_ride_repeat"));
+      runAiCommand(text);
     },
-    [addMessage, bookRide, botSay, cancelOffer, searchRide]
+    [addMessage, bookRide, botSay, cancelOffer, runAiCommand, searchRide]
   );
 
   const startListening = useCallback(() => {

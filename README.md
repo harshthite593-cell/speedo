@@ -52,7 +52,7 @@ Server-only values live in `backend/.env`:
 
 - `PORT`, `FIREBASE_PROJECT_ID`
 - `GOOGLE_APPLICATION_CREDENTIALS`: absolute path to a service-account JSON file
-- `RETELL_API_KEY`, `RETELL_LLM_ID`: private Retell credentials
+- `RETELL_API_KEY`, `RETELL_LLM_ID`: private Retell credentials; also enable optional LLM parsing for `/api/ai/command`
 - `OVERPASS_ENDPOINTS`: comma-separated Overpass mirrors for `/api/parking`
 
 See [`.env.example`](.env.example), [`backend/.env.example`](backend/.env.example), and [deployment notes](docs/DEPLOYMENT.md).
@@ -67,6 +67,7 @@ See [`.env.example`](.env.example), [`backend/.env.example`](backend/.env.exampl
 - **Internationalization:** English, Marathi, and Hindi dictionaries with a cached `createT` translator, interpolation, and a parity check.
 - **UI:** a fixed glassy navigation bar collapses into an accessible mobile menu below 1080px; a bottom quick-action bar appears on phones. Shared design tokens, soft surfaces, focus rings, 44px touch targets, hover lifts, staggered entrance motion, and `prefers-reduced-motion` support live in `src/ui-enhancements.css` and `src/nav.css`.
 - **Voice ride booking:** `VoiceRideAssistant` uses the browser Web Speech API (Chrome/Edge) to parse a pickup/drop against the fixed `PLACES` list, finds the cheapest active route, speaks the fare, and books on a "yes" command. Unsupported or unrecognized spots receive a localized "No ride for this locations" response. Successful bookings trigger a confetti overlay, an in-app toast, and an optional browser notification. Text input is available as a fallback where speech recognition is unavailable.
+- **AI Dispatcher:** `/ai-dispatcher` adds demand forecasting, supply-gap heatmaps, explainable route ranking, Traffic Police and Parking copilots, a Safety Guardian, and a rush-hour simulator. `/api/ai/command` provides multilingual structured intent parsing with an optional Retell LLM adapter and deterministic fallback. See [AI Dispatcher docs](docs/AI_DISPATCHER.md).
 
 ## Roles
 

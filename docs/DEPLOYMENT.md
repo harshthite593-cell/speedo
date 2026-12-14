@@ -122,5 +122,5 @@ Do not deploy that example until the corresponding backend service exists.
 - Confirm `.env*` files and service-account JSON files are ignored and absent from the repository.
 - Configure Firebase Auth authorized domains and Google Cloud API-key restrictions.
 - Set CSP, `Referrer-Policy`, `X-Content-Type-Options`, and other security headers at the edge.
-- Verify rate limits, monitoring, and log retention for `/api/speedo-ai-text` and `/api/ratings`.
+- Verify rate limits, monitoring, and log retention for `/api/speedo-ai-text`, `/api/ratings`, and the `/api/ai/*` endpoints.
 - Copy [`ci.yml.example`](ci.yml.example) to `.github/workflows/ci.yml` and run `npm run check` and `npm run test:rules` on every push and pull request.

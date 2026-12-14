@@ -518,6 +518,58 @@ describe("Storage rules", () => {
   });
 });
 
+describe("AI dispatcher rules", () => {
+  it("lets anyone read aiInsights but blocks client writes", async () => {
+    await env.withSecurityRulesDisabled(async (context) => {
+      await setDoc(doc(context.firestore(), "aiInsights/public-insight"), {
+        hotspot: "Saat Rasta",
+        timeBucket: "2026-12-14T18:00",
+        demandScore: 5,
+        supplyScore: 2,
+        gap: 3,
+        confidence: 0.8,
+        reasons: ["Baseline demand from historical patterns"],
+        recommendedAction: "Monitor this hotspot",
+        generatedAt: now(),
+        modelVersion: "speedo-ai-dispatcher-v1",
+      });
+    });
+
+    const anon = env.unauthenticatedContext();
+    const alice = env.authenticatedContext("alice");
+    await assertSucceeds(
+      getDoc(doc(anon.firestore(), "aiInsights/public-insight"))
+    );
+    await assertFails(
+      setDoc(doc(alice.firestore(), "aiInsights/forged"), {
+        hotspot: "Saat Rasta",
+        demandScore: 999,
+      })
+    );
+  });
+
+  it("only lets authorities read aiCommandAudit", async () => {
+    await env.withSecurityRulesDisabled(async (context) => {
+      await setDoc(doc(context.firestore(), "aiCommandAudit/audit1"), {
+        userUid: "alice",
+        intent: "book_ride",
+        source: "rules",
+        createdAt: now(),
+        modelVersion: "speedo-ai-dispatcher-v1",
+      });
+    });
+
+    const alice = env.authenticatedContext("alice");
+    const officer = env.authenticatedContext("officer", { police: true });
+    await assertFails(
+      getDoc(doc(alice.firestore(), "aiCommandAudit/audit1"))
+    );
+    await assertSucceeds(
+      getDoc(doc(officer.firestore(), "aiCommandAudit/audit1"))
+    );
+  });
+});
+
 describe("Realtime Database rules", () => {
   it("only lets a signed-in user write and read their own buzzer", async () => {
     const alice = env.authenticatedContext("alice");
