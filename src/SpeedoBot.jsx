@@ -84,7 +84,7 @@ export default function SpeedoBot() {
         aria-label={isOpen ? t("speedobot_toggle_close") : t("speedobot_toggle_open")}
         aria-expanded={isOpen}
       >
-        💬
+        <i className="ri-robot-2-line" aria-hidden="true" />
       </button>
 
       {isOpen && (
@@ -97,7 +97,7 @@ export default function SpeedoBot() {
               title={t("speedobot_voice_button")}
               aria-label={t("speedobot_voice_button")}
             >
-              🎤
+              <i className="ri-mic-line" aria-hidden="true" />
             </button>
             <button
               onClick={toggleOpen}
@@ -105,7 +105,7 @@ export default function SpeedoBot() {
               title={t("speedobot_close_button")}
               aria-label={t("speedobot_close_button")}
             >
-              ✕
+              <i className="ri-close-line" aria-hidden="true" />
             </button>
           </div>
 

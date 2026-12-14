@@ -75,6 +75,8 @@ export default defineConfig([
       "src/contexts/*.js",
       "src/i18n.js",
       "src/i18nSupplemental.js",
+      "src/i18nUi.js",
+      "src/contexts/BookingCelebrationContext.jsx",
       "src/services/*.js",
       "src/utils/*.js",
       "src/data/*.js",

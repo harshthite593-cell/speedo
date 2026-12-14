@@ -1,0 +1,134 @@
+/* Booking success celebration and optional browser-notification trigger. */
+
+@keyframes booking-overlay-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes booking-card-pop {
+  0% {
+    opacity: 0;
+    transform: translateY(24px) scale(0.9);
+  }
+  65% {
+    opacity: 1;
+    transform: translateY(-4px) scale(1.03);
+  }
+  100% {
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes booking-check-pop {
+  0% { transform: scale(0.4) rotate(-25deg); opacity: 0; }
+  60% { transform: scale(1.12) rotate(6deg); opacity: 1; }
+  100% { transform: scale(1) rotate(0); opacity: 1; }
+}
+
+@keyframes booking-confetti-fall {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, -30px, 0) rotate(0deg) scale(0.6);
+  }
+  15% { opacity: 1; }
+  100% {
+    opacity: 0;
+    transform: translate3d(calc((var(--i) - 7) * 12px), 210px, 0)
+      rotate(calc(var(--i) * 42deg)) scale(1);
+  }
+}
+
+body .booking-celebration {
+  position: fixed;
+  inset: 0;
+  z-index: 10000;
+  display: grid;
+  place-items: center;
+  padding: 20px;
+  pointer-events: none;
+  background: rgba(2, 6, 23, 0.32);
+  backdrop-filter: blur(6px);
+  animation: booking-overlay-in 0.25s ease both;
+}
+
+body .booking-celebration__card {
+  position: relative;
+  width: min(380px, 100%);
+  overflow: hidden;
+  padding: 30px 26px 28px;
+  border: 1px solid var(--ui-border, rgba(148, 163, 184, 0.3));
+  border-radius: 28px;
+  background: linear-gradient(150deg, var(--ui-surface-solid, #ffffff), var(--ui-accent-soft, #dbeafe));
+  box-shadow: var(--ui-shadow-lg, 0 30px 76px rgba(15, 23, 42, 0.2));
+  text-align: center;
+  animation: booking-card-pop 0.55s var(--ui-ease, ease) both;
+}
+
+html[data-theme="dark"] body .booking-celebration__card {
+  background: linear-gradient(150deg, #0f172a, #1e3a8a);
+}
+
+body .booking-celebration__check {
+  width: 72px;
+  height: 72px;
+  margin: 0 auto 16px;
+  display: grid;
+  place-items: center;
+  border-radius: 999px;
+  background: linear-gradient(135deg, var(--ui-accent, #2563eb), var(--ui-accent-2, #7c3aed));
+  color: #ffffff;
+  font-size: 2.3rem;
+  box-shadow: 0 14px 34px rgba(37, 99, 235, 0.36);
+  animation: booking-check-pop 0.6s 0.12s var(--ui-ease, ease) both;
+}
+
+body .booking-celebration__title {
+  margin: 0 0 8px;
+  color: var(--ui-text, #0f172a);
+  font-size: clamp(1.5rem, 5vw, 2rem);
+  font-weight: 850;
+}
+
+body .booking-celebration__text {
+  margin: 0 auto;
+  max-width: 300px;
+  color: var(--ui-muted, #64748b);
+  font-size: 0.95rem;
+  line-height: 1.6;
+}
+
+body .booking-celebration__price {
+  margin: 14px 0 0;
+  color: var(--ui-accent, #2563eb);
+  font-size: 1.5rem;
+  font-weight: 850;
+}
+
+body .booking-celebration__confetti {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+body .booking-celebration__confetti span {
+  position: absolute;
+  top: 18%;
+  left: calc(50% + (var(--i) - 7) * 9px);
+  width: 9px;
+  height: 16px;
+  border-radius: 3px;
+  background: hsl(calc(var(--i) * 37 + 200) 85% 58%);
+  opacity: 0;
+  animation: booking-confetti-fall 1.5s calc(var(--i) * 0.045s) ease-out both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  body .booking-celebration,
+  body .booking-celebration__card,
+  body .booking-celebration__check,
+  body .booking-celebration__confetti span {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+  }
+}

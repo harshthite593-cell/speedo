@@ -1,4 +1,5 @@
 import { supplementalTranslations } from "./i18nSupplemental.js";
+import { uiTranslations } from "./i18nUi.js";
 
 // i18n.js
 export const translations = {
@@ -1284,6 +1285,10 @@ police_toast_update_error:
 
 for (const language of Object.keys(supplementalTranslations)) {
   Object.assign(translations[language], supplementalTranslations[language]);
+}
+
+for (const language of Object.keys(uiTranslations)) {
+  Object.assign(translations[language], uiTranslations[language]);
 }
 
 const translationCache = new Map();

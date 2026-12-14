@@ -6,10 +6,12 @@ import "remixicon/fonts/remixicon.css";
 import "./index.css";
 import "./App.css";
 import App from "./App";
+import "./ui-enhancements.css";
 import { ToastProvider } from "./ToastContext";
 import { LanguageProvider } from "./LanguageContext";
 import { ThemeProvider } from "./ThemeContext";
 import AuthProvider from "./contexts/AuthProvider";
+import { BookingCelebrationProvider } from "./contexts/BookingCelebrationContext";
 
 ReactDOM.createRoot(document.getElementById("root")).render(
   <React.StrictMode>
@@ -18,7 +20,9 @@ ReactDOM.createRoot(document.getElementById("root")).render(
         <LanguageProvider>
           <ThemeProvider>
             <AuthProvider>
-              <App />
+              <BookingCelebrationProvider>
+                <App />
+              </BookingCelebrationProvider>
             </AuthProvider>
           </ThemeProvider>
         </LanguageProvider>
