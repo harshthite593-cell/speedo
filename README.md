@@ -66,6 +66,7 @@ See [`.env.example`](.env.example), [`backend/.env.example`](backend/.env.exampl
 - **Data:** private profiles, public rider profiles, routes, ride requests, per-route request locks, server-only ratings, traffic updates, contact reports, parking slots/vehicles, RTDB buzzers, and licence uploads. See [the data model](docs/DATA_MODEL.md).
 - **Internationalization:** English, Marathi, and Hindi dictionaries with a cached `createT` translator, interpolation, and a parity check.
 - **UI:** a fixed glassy navigation bar collapses into an accessible mobile menu below 1080px; a bottom quick-action bar appears on phones. Shared design tokens, soft surfaces, focus rings, 44px touch targets, hover lifts, staggered entrance motion, and `prefers-reduced-motion` support live in `src/ui-enhancements.css` and `src/nav.css`.
+- **Voice ride booking:** `VoiceRideAssistant` uses the browser Web Speech API (Chrome/Edge) to parse a pickup/drop against the fixed `PLACES` list, finds the cheapest active route, speaks the fare, and books on a "yes" command. Unsupported or unrecognized spots receive a localized "No ride for this locations" response. Successful bookings trigger a confetti overlay, an in-app toast, and an optional browser notification. Text input is available as a fallback where speech recognition is unavailable.
 
 ## Roles
 

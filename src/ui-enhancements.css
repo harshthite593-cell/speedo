@@ -358,7 +358,7 @@ body :is(
   .ad-close-btn,
   .speedobot-input-row button,
   .rating-actions button
-):not(:disabled):not(.app-icon-button):not(.app-menu-button):not(.app-lang-button):not(.app-menu-lang):not(.app-menu-action):not(.app-menu-backdrop):not(.speedobot-toggle):not(.speedobot-voice-btn):not(.speedobot-close-btn):not(.back-to-top):hover {
+):not(:disabled):not(.app-icon-button):not(.app-menu-button):not(.app-lang-button):not(.app-menu-lang):not(.app-menu-action):not(.app-menu-backdrop):not(.speedobot-toggle):not(.speedobot-voice-btn):not(.speedobot-close-btn):not(.back-to-top):not(.voice-assistant-toggle):not(.voice-assistant-close):not(.voice-assistant-action):not(.voice-assistant-mic):not(.voice-assistant-clear):hover {
   transform: translateY(-2px);
   box-shadow: var(--ui-shadow-sm);
 }
@@ -382,7 +382,7 @@ body :is(
   .ad-close-btn,
   .speedobot-input-row button,
   .rating-actions button
-):not(:disabled):not(.app-icon-button):not(.app-menu-button):not(.app-lang-button):not(.app-menu-lang):not(.app-menu-action):not(.app-menu-backdrop):not(.speedobot-toggle):not(.speedobot-voice-btn):not(.speedobot-close-btn):not(.back-to-top):active {
+):not(:disabled):not(.app-icon-button):not(.app-menu-button):not(.app-lang-button):not(.app-menu-lang):not(.app-menu-action):not(.app-menu-backdrop):not(.speedobot-toggle):not(.speedobot-voice-btn):not(.speedobot-close-btn):not(.back-to-top):not(.voice-assistant-toggle):not(.voice-assistant-close):not(.voice-assistant-action):not(.voice-assistant-mic):not(.voice-assistant-clear):active {
   transform: translateY(0) scale(0.98);
 }
 

@@ -34,6 +34,23 @@ export function pendingRideRequestQuery(riderId) {
   );
 }
 
+async function enrichRouteWithRider(route) {
+  const profileRef = doc(db, "riderProfiles", route.riderId);
+  let profile = {};
+  try {
+    const profileSnap = await getDoc(profileRef);
+    profile = profileSnap.exists() ? profileSnap.data() : {};
+  } catch {
+    profile = {};
+  }
+  return {
+    ...route,
+    riderName: profile.name || route.riderName || "Rider",
+    vehicleRegNo: profile.vehicleRegNo || "",
+    riderRatingAvg: Number(profile.ratingAvg || 0),
+  };
+}
+
 export async function searchRoutes({ startArea, endArea, desiredTime }) {
   const routesQuery = query(
     collection(db, "routes"),
@@ -51,24 +68,49 @@ export async function searchRoutes({ startArea, endArea, desiredTime }) {
       isWithin(desiredDate, route.timeWindowStart, route.timeWindowEnd)
     );
 
-  return Promise.all(
-    activeRoutes.map(async (route) => {
-      const profileRef = doc(db, "riderProfiles", route.riderId);
-      let profile = {};
-      try {
-        const profileSnap = await getDoc(profileRef);
-        profile = profileSnap.exists() ? profileSnap.data() : {};
-      } catch {
-        profile = {};
-      }
-      return {
-        ...route,
-        riderName: profile.name || route.riderName || "Rider",
-        vehicleRegNo: profile.vehicleRegNo || "",
-        riderRatingAvg: Number(profile.ratingAvg || 0),
-      };
-    })
+  return Promise.all(activeRoutes.map(enrichRouteWithRider));
+}
+
+export async function searchVoiceRoutes({ startArea, endArea, desiredTime }) {
+  const routesQuery = query(
+    collection(db, "routes"),
+    where("startArea", "==", startArea),
+    where("endArea", "==", endArea),
+    where("status", "==", "active")
   );
+  const snapshot = await getDocs(routesQuery);
+  const desiredDate = desiredTime ? toDate(desiredTime) : null;
+  const now = new Date();
+
+  const availableRoutes = snapshot.docs
+    .map((item) => ({ id: item.id, ...item.data() }))
+    .filter((route) => Number(route.seatsAvailable) > 0)
+    .filter((route) => {
+      if (desiredDate) {
+        return isWithin(desiredDate, route.timeWindowStart, route.timeWindowEnd);
+      }
+      const until = toDate(route.timeWindowEnd);
+      return !until || until >= now;
+    });
+
+  const enriched = await Promise.all(availableRoutes.map(enrichRouteWithRider));
+  return enriched.sort(
+    (a, b) =>
+      Number(a.charge || 0) - Number(b.charge || 0) ||
+      Number(b.seatsAvailable || 0) - Number(a.seatsAvailable || 0)
+  );
+}
+
+export function chooseVoiceDesiredTime(route) {
+  const now = new Date();
+  const start = toDate(route?.timeWindowStart);
+  const end = toDate(route?.timeWindowEnd);
+  if (start && end) {
+    if (now >= start && now <= end) return now;
+    if (now < start) return start;
+    return end;
+  }
+  return now;
 }
 
 export async function createRideRequest({ route, passengerId, desiredTime }) {

@@ -29,6 +29,8 @@ import {
   pendingRideRequestQuery,
   searchRoutes,
   submitRideRating,
+  searchVoiceRoutes,
+  chooseVoiceDesiredTime,
 } from "./rides";
 
 function futureWindow() {
@@ -118,6 +120,89 @@ describe("searchRoutes", () => {
       vehicleRegNo: "MH13AB1234",
       riderRatingAvg: 4.5,
     });
+  });
+});
+
+describe("voice ride search", () => {
+  it("returns only available future routes sorted by charge", async () => {
+    const { start, end } = futureWindow();
+    const pastStart = new Date(Date.now() - 48 * 60 * 60 * 1000);
+    const pastEnd = new Date(Date.now() - 24 * 60 * 60 * 1000);
+    mocks.getDocs.mockResolvedValue({
+      docs: [
+        {
+          id: "expensive",
+          data: () => ({
+            riderId: "rider1",
+            startArea: "Shivaji Chowk",
+            endArea: "Saat Rasta",
+            status: "active",
+            seatsAvailable: 2,
+            charge: 180,
+            timeWindowStart: start,
+            timeWindowEnd: end,
+          }),
+        },
+        {
+          id: "cheap",
+          data: () => ({
+            riderId: "rider2",
+            startArea: "Shivaji Chowk",
+            endArea: "Saat Rasta",
+            status: "active",
+            seatsAvailable: 1,
+            charge: 120,
+            timeWindowStart: start,
+            timeWindowEnd: end,
+          }),
+        },
+        {
+          id: "past",
+          data: () => ({
+            riderId: "rider3",
+            startArea: "Shivaji Chowk",
+            endArea: "Saat Rasta",
+            status: "active",
+            seatsAvailable: 4,
+            charge: 50,
+            timeWindowStart: pastStart,
+            timeWindowEnd: pastEnd,
+          }),
+        },
+        {
+          id: "full",
+          data: () => ({
+            riderId: "rider4",
+            startArea: "Shivaji Chowk",
+            endArea: "Saat Rasta",
+            status: "active",
+            seatsAvailable: 0,
+            charge: 10,
+            timeWindowStart: start,
+            timeWindowEnd: end,
+          }),
+        },
+      ],
+    });
+    mocks.getDoc.mockResolvedValue({ exists: () => false });
+
+    const routes = await searchVoiceRoutes({
+      startArea: "Shivaji Chowk",
+      endArea: "Saat Rasta",
+    });
+    expect(routes.map((route) => route.id)).toEqual(["cheap", "expensive"]);
+    expect(mocks.where).toHaveBeenCalledWith("startArea", "==", "Shivaji Chowk");
+    expect(mocks.where).toHaveBeenCalledWith("endArea", "==", "Saat Rasta");
+    expect(mocks.where).toHaveBeenCalledWith("status", "==", "active");
+  });
+
+  it("chooses a desired time inside the route window", () => {
+    const now = new Date();
+    const start = new Date(now.getTime() - 60 * 60 * 1000);
+    const end = new Date(now.getTime() + 60 * 60 * 1000);
+    const chosen = chooseVoiceDesiredTime({ timeWindowStart: start, timeWindowEnd: end });
+    expect(chosen.getTime()).toBeGreaterThanOrEqual(start.getTime());
+    expect(chosen.getTime()).toBeLessThanOrEqual(end.getTime());
   });
 });
 

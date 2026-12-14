@@ -4,6 +4,7 @@ import { useToast } from "./ToastContext";
 import { useLanguage } from "./LanguageContext";
 import { createT } from "./i18n";
 import { useAuth } from "./contexts/AuthContext";
+import { useBookingCelebration } from "./contexts/BookingCelebrationContext";
 import { PLACES } from "./data/places";
 import { toDate } from "./utils/dates";
 import { isValidRating } from "./utils/validation";
@@ -20,6 +21,8 @@ import "./passenger.css";
 export default function PassengerPage() {
   const { user, getIdToken } = useAuth();
   const { showToast } = useToast();
+  const booking = useBookingCelebration() || {};
+  const { celebrateBooking, requestNotificationPermission } = booking;
   const { language } = useLanguage();
   const t = createT(language);
 
@@ -78,6 +81,7 @@ export default function PassengerPage() {
       showToast(t("passenger_toast_login"), "error");
       return;
     }
+    requestNotificationPermission?.();
     setBusy(true);
     try {
       await createRideRequest({
@@ -85,7 +89,15 @@ export default function PassengerPage() {
         passengerId: user.uid,
         desiredTime,
       });
-      showToast(t("passenger_toast_request_sent"), "success");
+      if (celebrateBooking) {
+        celebrateBooking({
+          startArea: route.startArea,
+          endArea: route.endArea,
+          charge: route.charge,
+        });
+      } else {
+        showToast(t("passenger_toast_request_sent"), "success");
+      }
       setVehicleConfirmed(false);
     } catch (error) {
       showToast(
