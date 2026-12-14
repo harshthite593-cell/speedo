@@ -318,5 +318,15 @@ service cloud.firestore {
       allow read: if true;
       allow create, update, delete: if isParkingAdmin();
     }
+
+    match /aiInsights/{insightId} {
+      allow read: if true;
+      allow create, update, delete: if false;
+    }
+
+    match /aiCommandAudit/{commandId} {
+      allow read: if isPolice() || isAdmin();
+      allow create, update, delete: if false;
+    }
   }
 }

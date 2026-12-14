@@ -41,6 +41,17 @@
 - Upstream Overpass and Retell calls use `AbortSignal.timeout`, multiple Overpass mirrors, a five-minute cache, and bounded error responses. Full upstream payloads are never logged.
 - The SPA fallback applies only to non-`/api` GET requests. Unknown API paths return JSON 404s.
 
+## AI Dispatcher safeguards
+
+- `/api/ai/command` treats LLM output as untrusted. Every command is schema-validated with `validateAiCommand`, canonicalized against `shared/places.json`, and mapped to a whitelisted client action. The model never writes to Firestore.
+- Phone numbers, licence images, email addresses, and raw LLM prompts are not sent to third-party models. Ride requests are aggregated server-side before any response leaves the API.
+- `aiInsights` documents are public-read but client-write-denied; only the Admin SDK writes them. `aiCommandAudit` is police/admin-readable and stores only pseudonymous user IDs, intents, and timestamps.
+- The AI command endpoint requires a Firebase ID token and is rate-limited. The dashboard, simulator, match, and safety endpoints are rate-limited and return aggregates only.
+- The deterministic parser in `backend/ai/core.cjs` is the fallback when Retell credentials are absent or the LLM fails.
+- `VoiceRideAssistant` keeps its local rule-based parser, so voice booking still works if the AI service is unavailable.
+- Safety detection never auto-dispatches emergency services; it only returns `show_emergency_options` and requires human review and consent.
+- Review [AI_DISPATCHER.md](AI_DISPATCHER.md) before adding new model inputs or tool calls.
+
 ## Incident response
 
 1. Rotate the Retell API key and any other exposed credential; update `backend/.env` on every deployment.

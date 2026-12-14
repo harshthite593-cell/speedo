@@ -12,6 +12,9 @@ const {
 } = require("firebase-admin/app");
 const { getAuth } = require("firebase-admin/auth");
 const { FieldValue, getFirestore } = require("firebase-admin/firestore");
+const aiCore = require("./ai/core.cjs");
+const { parseCommandWithLlm } = require("./ai/llm.cjs");
+const { loadDispatcherData, persistInsights, logAiCommand } = require("./ai/store.cjs");
 
 dotenv.config({ path: path.join(__dirname, ".env") });
 
@@ -20,7 +23,9 @@ const PORT = Number(process.env.PORT) || 5000;
 const DIST_DIR = path.resolve(__dirname, "../dist");
 const DEFAULT_CENTER = [17.6599, 75.9064];
 const PARKING_CACHE_TTL_MS = 5 * 60 * 1000;
+const AI_CACHE_TTL_MS = 60 * 1000;
 const parkingCache = new Map();
+const aiCache = { data: null, storedAt: 0 };
 
 class HttpError extends Error {
   constructor(status, message) {
@@ -53,6 +58,52 @@ function looksLikeCredentialError(error) {
   );
 }
 
+function demoAiResponse(now = new Date()) {
+  const raw = aiCore.buildSimulationData("normal", now);
+  return aiCore.buildDemandResponse(raw, { now, source: "demo" });
+}
+
+async function loadAiSnapshot(force = false) {
+  if (!force && aiCache.data && Date.now() - aiCache.storedAt < AI_CACHE_TTL_MS) {
+    return aiCache.data;
+  }
+
+  const now = new Date();
+  let raw = null;
+  try {
+    const { firestore } = getAdminServices();
+    raw = await loadDispatcherData(firestore);
+  } catch (error) {
+    if (!looksLikeCredentialError(error)) {
+      console.warn(`AI snapshot unavailable: ${error.message}`);
+    }
+  }
+
+  const hasLiveData =
+    raw &&
+    (raw.routes.length ||
+      raw.rideRequests.length ||
+      raw.trafficUpdates.length ||
+      raw.parkingRecords.length);
+
+  let response;
+  if (hasLiveData) {
+    response = aiCore.buildDemandResponse(raw, { now, source: "live" });
+    try {
+      const { firestore } = getAdminServices();
+      await persistInsights(firestore, response.insights, response.generatedAt);
+    } catch (error) {
+      console.warn(`AI insights could not be cached: ${error.message}`);
+    }
+  } else {
+    response = demoAiResponse(now);
+  }
+
+  aiCache.data = response;
+  aiCache.storedAt = Date.now();
+  return response;
+}
+
 async function requireFirebaseAuth(req, res, next) {
   const authorization = req.get("authorization") || "";
   const match = /^Bearer\s+(.+)$/i.exec(authorization);
@@ -82,6 +133,13 @@ const apiLimiter = rateLimit({
 const parkingLimiter = rateLimit({
   windowMs: 60 * 1000,
   limit: 15,
+  standardHeaders: "draft-7",
+  legacyHeaders: false,
+});
+
+const aiLimiter = rateLimit({
+  windowMs: 60 * 1000,
+  limit: 45,
   standardHeaders: "draft-7",
   legacyHeaders: false,
 });
@@ -290,6 +348,135 @@ app.post(
     }
   }
 );
+
+app.get("/api/ai/demand", aiLimiter, async (req, res) => {
+  try {
+    const force = req.query.refresh === "1";
+    return res.json(await loadAiSnapshot(force));
+  } catch (error) {
+    console.error(`AI demand failed: ${error.message}`);
+    return res.status(503).json({ error: "AI insights are temporarily unavailable." });
+  }
+});
+
+app.get("/api/ai/simulate", aiLimiter, (req, res) => {
+  const scenario = req.query.scenario === "rush" ? "rush" : "normal";
+  const now = new Date();
+  const raw = aiCore.buildSimulationData(scenario, now);
+  return res.json(
+    aiCore.buildDemandResponse(raw, { now, source: "simulation", scenario })
+  );
+});
+
+app.get("/api/ai/match", aiLimiter, async (req, res) => {
+  try {
+    const startArea = aiCore.canonicalPlace(String(req.query.startArea || "")) || "";
+    const endArea = aiCore.canonicalPlace(String(req.query.endArea || "")) || "";
+    const hotspot = aiCore.canonicalPlace(String(req.query.hotspot || "")) || "";
+    const timeBucket = String(req.query.timeBucket || "").slice(0, 16);
+    const snapshot = await loadAiSnapshot(false);
+    const demandInsight =
+      snapshot.insights.find(
+        (insight) =>
+          insight.hotspot === hotspot &&
+          (!timeBucket || insight.timeBucket === timeBucket)
+      ) || null;
+
+    let ranked = (snapshot.routeCatalog || []).filter(
+      (route) =>
+        (!startArea || route.startArea === startArea) &&
+        (!endArea || route.endArea === endArea)
+    );
+
+    if (demandInsight) {
+      ranked = ranked
+        .map((route) =>
+          demandInsight.hotspot === route.startArea
+            ? {
+                ...route,
+                aiScore: route.aiScore + 8,
+                aiReasons: [...route.aiReasons, "Matches a high-demand window"],
+                aiExplanation: `${route.aiExplanation} · Matches a high-demand window`,
+              }
+            : route
+        )
+        .sort((a, b) => b.aiScore - a.aiScore);
+    }
+
+    return res.json({
+      startArea,
+      endArea,
+      hotspot,
+      timeBucket,
+      demandInsight,
+      ranked,
+      generatedAt: snapshot.generatedAt,
+      source: snapshot.source,
+      modelVersion: snapshot.modelVersion,
+    });
+  } catch (error) {
+    console.error(`AI match failed: ${error.message}`);
+    return res.status(503).json({ error: "AI route ranking is temporarily unavailable." });
+  }
+});
+
+app.post("/api/ai/command", aiLimiter, requireFirebaseAuth, async (req, res) => {
+  const text = req.body?.message;
+  if (typeof text !== "string" || !text.trim() || text.length > 1000) {
+    return res.status(400).json({ error: "A message of at most 1000 characters is required." });
+  }
+
+  let command = aiCore.parseAiCommand(text, { source: "rules" });
+  let source = "rules";
+
+  if (process.env.RETELL_API_KEY && process.env.RETELL_LLM_ID) {
+    try {
+      const llmCommand = await parseCommandWithLlm({
+        text,
+        apiKey: process.env.RETELL_API_KEY,
+        llmId: process.env.RETELL_LLM_ID,
+        language: String(req.body?.language || "en"),
+      });
+      if (llmCommand) {
+        command = { ...command, ...llmCommand, source: "llm" };
+        source = "llm";
+      }
+    } catch (error) {
+      console.warn(`AI command parser fallback: ${error.message}`);
+    }
+  }
+
+  try {
+    const { firestore } = getAdminServices();
+    await logAiCommand(firestore, {
+      userUid: req.user?.uid || "",
+      intent: command.intent,
+      source,
+      createdAt: new Date().toISOString(),
+    });
+  } catch (error) {
+    if (!looksLikeCredentialError(error)) {
+      console.warn(`AI command audit skipped: ${error.message}`);
+    }
+  }
+
+  return res.json({
+    ...command,
+    source,
+    modelVersion: "speedo-ai-dispatcher-v1",
+  });
+});
+
+app.post("/api/ai/safety", aiLimiter, (req, res) => {
+  const text = req.body?.message;
+  if (typeof text !== "string" || !text.trim() || text.length > 1000) {
+    return res.status(400).json({ error: "A message of at most 1000 characters is required." });
+  }
+  return res.json({
+    ...aiCore.detectSafetySignal(text),
+    modelVersion: "speedo-ai-dispatcher-v1",
+  });
+});
 
 if (fs.existsSync(DIST_DIR)) {
   app.use(express.static(DIST_DIR, { index: false, maxAge: "1h" }));

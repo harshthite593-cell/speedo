@@ -65,6 +65,25 @@ A transaction checks this lock before creating a request. Fields: `routeId`, `pa
 
 Written only by `/api/ratings` using the Firebase Admin SDK. Clients cannot create, update, or delete ratings. The endpoint also updates `users/{riderId}` and `riderProfiles/{riderId}` averages atomically.
 
+### `aiInsights/{insightId}` — server-written demand aggregates
+
+Publicly readable; all client writes are denied by [`firestore.rules`](../firestore.rules). Written only by the Admin SDK from `/api/ai/demand`:
+
+- `hotspot`, `timeBucket`, `bucketLabel`
+- `demandScore`, `supplyScore`, `gap`, `confidence`
+- `reasons`, `recommendedAction`
+- `generatedAt`, `modelVersion`
+
+These documents contain no passenger or rider PII.
+
+### `aiCommandAudit/{commandId}` — server-only AI audit metadata
+
+Readable by police/admins; all client writes are denied. Contains:
+
+- `userUid`, `intent`, `source`, `createdAt`, `modelVersion`
+
+Raw prompts and LLM responses are intentionally **not** stored.
+
 ### `trafficUpdates/{updateId}` — congestion reports
 
 Publicly readable; created only by police/admins with a strict schema:
@@ -96,6 +115,7 @@ Owner or authority readable; owner-created with validated fields:
 - per-route request locks
 - slots ordered by slot number
 - vehicle history by parking area and status
+- AI insights by hotspot, time bucket, and generation time
 
 ## Realtime Database
 

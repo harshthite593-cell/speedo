@@ -27,6 +27,7 @@ const Slots = lazy(() => import("./Slot"));
 const Vehicles = lazy(() => import("./Vehicles"));
 const ParkingOptionsPage = lazy(() => import("./ParkingOptionsPage"));
 const EmergencyPage = lazy(() => import("./EmergencyPage"));
+const AIDispatcherPage = lazy(() => import("./AIDispatcherPage"));
 const UnauthorizedPage = lazy(() =>
   import("./components/StatusPages").then((module) => ({
     default: module.UnauthorizedPage,
@@ -44,6 +45,7 @@ const primaryLinks = [
   { to: "/trafficroutespage", key: "nav_traffic_map" },
   { to: "/parkingpage", key: "nav_parking" },
   { to: "/speedostatstraffic", key: "nav_speedo_stats" },
+  { to: "/ai-dispatcher", key: "nav_ai_dispatcher" },
   { to: "/contactpage", key: "nav_contact" },
   { to: "/traficpolicepage", key: "nav_traffic_police", compact: true },
 ];
@@ -299,6 +301,7 @@ export default function Nav() {
             <Route path="/parkingpage" element={<ParkingPage />} />
             <Route path="/contactpage" element={<ContactPage />} />
             <Route path="/speedostatstraffic" element={<SpeedoStatsTraffic />} />
+            <Route path="/ai-dispatcher" element={<AIDispatcherPage />} />
             <Route path="/speedoinfo" element={<SpeedoInfoPage />} />
             <Route path="/trafficroutespage" element={<TrafficRoutesPage />} />
             <Route path="/login" element={<Login />} />
