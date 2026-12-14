@@ -1,4 +1,4 @@
-import { lazy, Suspense } from "react";
+import { lazy, Suspense, useEffect, useState } from "react";
 import { NavLink, Route, Routes, useNavigate } from "react-router-dom";
 import { useLanguage } from "./LanguageContext";
 import { useTheme } from "./ThemeContext";
@@ -7,8 +7,7 @@ import { useToast } from "./ToastContext";
 import { createT } from "./i18n";
 import RequireAuth from "./components/RequireAuth";
 import RequireRole from "./components/RequireRole";
-
-const NAV_HEIGHT = 64;
+import "./nav.css";
 
 const Home = lazy(() => import("./Home"));
 const Login = lazy(() => import("./AuthPage"));
@@ -39,30 +38,27 @@ const NotFoundPage = lazy(() =>
   }))
 );
 
-const linkBaseStyle = {
-  padding: "6px 10px",
-  borderRadius: 9999,
-  fontSize: 14,
-  textDecoration: "none",
-  whiteSpace: "nowrap",
-  transition: "background 0.2s, color 0.2s",
-};
+const primaryLinks = [
+  { to: "/", key: "nav_home", end: true },
+  { to: "/speedoinfo", key: "nav_how_it_works" },
+  { to: "/trafficroutespage", key: "nav_traffic_map" },
+  { to: "/parkingpage", key: "nav_parking" },
+  { to: "/speedostatstraffic", key: "nav_speedo_stats" },
+  { to: "/contactpage", key: "nav_contact" },
+  { to: "/traficpolicepage", key: "nav_traffic_police", compact: true },
+];
 
-const makeLinkStyle = (isActive) => ({
-  ...linkBaseStyle,
-  color: isActive ? "#0f172a" : "#e5f0ff",
-  background: isActive ? "#e5f0ff" : "transparent",
-});
+const languageOptions = [
+  ["en", "EN"],
+  ["mr", "मराठी"],
+  ["hi", "हिन्दी"],
+];
 
-const langButtonStyle = (active) => ({
-  borderRadius: 9999,
-  border: "none",
-  padding: "4px 8px",
-  fontSize: 12,
-  cursor: "pointer",
-  background: active ? "#e5f0ff" : "transparent",
-  color: active ? "#0f172a" : "#e5f0ff",
-});
+const linkClass = (isActive, compact = false) =>
+  `app-nav-link${isActive ? " is-active" : ""}${compact ? " app-nav-link--compact" : ""}`;
+
+const menuLinkClass = (isActive) =>
+  `app-menu-link${isActive ? " is-active" : ""}`;
 
 export default function Nav() {
   const { language, setLanguage } = useLanguage();
@@ -71,8 +67,28 @@ export default function Nav() {
   const { showToast } = useToast();
   const navigate = useNavigate();
   const t = createT(language);
+  const [menuOpen, setMenuOpen] = useState(false);
+
+  const closeMenu = () => setMenuOpen(false);
+
+  useEffect(() => {
+    if (!menuOpen) return undefined;
+
+    const onKeyDown = (event) => {
+      if (event.key === "Escape") setMenuOpen(false);
+    };
+
+    document.addEventListener("keydown", onKeyDown);
+    document.body.classList.add("app-menu-open");
+
+    return () => {
+      document.removeEventListener("keydown", onKeyDown);
+      document.body.classList.remove("app-menu-open");
+    };
+  }, [menuOpen]);
 
   const handleLogout = async () => {
+    closeMenu();
     try {
       await signOutUser();
       showToast(t("nav_logout_success"), "success");
@@ -82,143 +98,201 @@ export default function Nav() {
     }
   };
 
-  return (
-    <div>
-      <nav
-        aria-label="Main navigation"
-        style={{
-          display: "flex",
-          alignItems: "center",
-          justifyContent: "space-between",
-          gap: 12,
-          padding: "10px 24px",
-          background: "#1d4ed8",
-          color: "white",
-          boxShadow: "0 2px 8px rgba(15,23,42,0.35)",
-          position: "fixed",
-          top: 0,
-          left: 0,
-          right: 0,
-          height: NAV_HEIGHT,
-          zIndex: 100,
-          overflowX: "auto",
+  const toggleTheme = () => setTheme(theme === "light" ? "dark" : "light");
+
+  const renderLanguageButtons = (className, onSelect) =>
+    languageOptions.map(([code, label]) => (
+      <button
+        key={code}
+        type="button"
+        className={`${className}${language === code ? " is-active" : ""}`}
+        onClick={() => {
+          setLanguage(code);
+          onSelect?.();
         }}
+        aria-pressed={language === code}
       >
-        <NavLink
-          to="/"
-          style={{
-            fontSize: 18,
-            fontWeight: 700,
-            letterSpacing: 0.5,
-            color: "#e5f0ff",
-            textDecoration: "none",
-            borderRadius: 9999,
-            padding: "4px 10px",
-            whiteSpace: "nowrap",
-          }}
-        >
-          <i className="ri-motorbike-line" aria-hidden="true"></i> Speedo
-        </NavLink>
+        {label}
+      </button>
+    ));
 
-        <div style={{ display: "flex", alignItems: "center", gap: 4 }}>
-          <NavLink to="/" style={({ isActive }) => makeLinkStyle(isActive)}>
-            {t("nav_home")}
-          </NavLink>
-          <NavLink to="/speedoinfo" style={({ isActive }) => makeLinkStyle(isActive)}>
-            {t("nav_how_it_works")}
-          </NavLink>
-          <NavLink to="/trafficroutespage" style={({ isActive }) => makeLinkStyle(isActive)}>
-            {t("nav_traffic_map")}
-          </NavLink>
-          <NavLink to="/parkingpage" style={({ isActive }) => makeLinkStyle(isActive)}>
-            {t("nav_parking")}
-          </NavLink>
-          <NavLink to="/speedostatstraffic" style={({ isActive }) => makeLinkStyle(isActive)}>
-            {t("nav_speedo_stats")}
-          </NavLink>
-          <NavLink to="/contactpage" style={({ isActive }) => makeLinkStyle(isActive)}>
-            {t("nav_contact")}
-          </NavLink>
-          <NavLink
-            to="/traficpolicepage"
-            style={({ isActive }) => ({ ...makeLinkStyle(isActive), fontSize: 12 })}
-          >
-            {t("nav_traffic_police")}
-          </NavLink>
-        </div>
+  const themeButton = (className) => (
+    <button
+      type="button"
+      className={className}
+      onClick={toggleTheme}
+      title={t("nav_toggle_theme")}
+      aria-label={t("nav_toggle_theme")}
+    >
+      <i
+        className={theme === "light" ? "ri-moon-line" : "ri-sun-line"}
+        aria-hidden="true"
+      />
+    </button>
+  );
 
-        <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
-          <div style={{ display: "flex", alignItems: "center" }} aria-label={t("nav_language")}>
-            {[
-              ["en", "EN"],
-              ["mr", "मराठी"],
-              ["hi", "हिन्दी"],
-            ].map(([code, label]) => (
-              <button
-                key={code}
-                style={langButtonStyle(language === code)}
-                onClick={() => setLanguage(code)}
-                aria-pressed={language === code}
+  return (
+    <div className="app-shell">
+      <a className="app-skip-link" href="#main-content">
+        {t("nav_skip_to_content")}
+      </a>
+
+      <header className="app-header">
+        <nav className="app-nav" aria-label={t("nav_main_label")}>
+          <NavLink to="/" className="app-brand" onClick={closeMenu}>
+            <span className="app-brand-mark">
+              <i className="ri-motorbike-line" aria-hidden="true" />
+            </span>
+            <span className="app-brand-name">Speedo</span>
+          </NavLink>
+
+          <div className="app-nav-links">
+            {primaryLinks.map((link) => (
+              <NavLink
+                key={link.to}
+                to={link.to}
+                end={link.end}
+                className={({ isActive }) => linkClass(isActive, link.compact)}
               >
-                {label}
-              </button>
+                {t(link.key)}
+              </NavLink>
             ))}
           </div>
 
+          <div className="app-nav-actions">
+            <div className="app-lang-switch" aria-label={t("nav_language")}>
+              {renderLanguageButtons("app-lang-button")}
+            </div>
+
+            {themeButton("app-icon-button")}
+
+            {user ? (
+              <>
+                <NavLink
+                  to="/profile"
+                  className={({ isActive }) =>
+                    `app-action-link${isActive ? " is-active" : ""}`
+                  }
+                >
+                  {t("profile_nav_label")}
+                </NavLink>
+                <button
+                  type="button"
+                  className="app-action-link app-action-link--solid"
+                  onClick={handleLogout}
+                >
+                  {t("nav_logout")}
+                </button>
+              </>
+            ) : (
+              <>
+                <NavLink to="/login" className="app-action-link">
+                  {t("nav_login")}
+                </NavLink>
+                <NavLink
+                  to="/signuppage"
+                  className="app-action-link app-action-link--solid"
+                >
+                  {t("nav_signup")}
+                </NavLink>
+              </>
+            )}
+          </div>
+
+          <div className="app-mobile-controls">
+            {themeButton("app-icon-button")}
+            <button
+              type="button"
+              className="app-menu-button"
+              onClick={() => setMenuOpen((open) => !open)}
+              aria-expanded={menuOpen}
+              aria-controls="app-mobile-menu"
+              aria-label={menuOpen ? t("nav_menu_close") : t("nav_menu_open")}
+            >
+              <i
+                className={menuOpen ? "ri-close-line" : "ri-menu-3-line"}
+                aria-hidden="true"
+              />
+            </button>
+          </div>
+        </nav>
+      </header>
+
+      {menuOpen && (
+        <>
           <button
-            onClick={() => setTheme(theme === "light" ? "dark" : "light")}
-            style={{
-              borderRadius: "9999px",
-              border: "none",
-              width: 32,
-              height: 32,
-              background: "rgba(15,23,42,0.35)",
-              color: "#e5f0ff",
-            }}
-            title={t("nav_toggle_theme")}
-            aria-label={t("nav_toggle_theme")}
-          >
-            {theme === "light" ? "🌙" : "☀️"}
-          </button>
+            type="button"
+            className="app-menu-backdrop"
+            aria-label={t("nav_menu_close")}
+            onClick={closeMenu}
+          />
+          <div className="app-mobile-panel" id="app-mobile-menu">
+            <section className="app-menu-section">
+              <p className="app-menu-heading">{t("nav_menu_heading")}</p>
+              <div className="app-menu-links">
+                {primaryLinks.map((link) => (
+                  <NavLink
+                    key={link.to}
+                    to={link.to}
+                    end={link.end}
+                    onClick={closeMenu}
+                    className={({ isActive }) => menuLinkClass(isActive)}
+                  >
+                    {t(link.key)}
+                  </NavLink>
+                ))}
+              </div>
+            </section>
 
-          {user ? (
-            <>
-              <NavLink to="/profile" style={({ isActive }) => makeLinkStyle(isActive)}>
-                {t("profile_nav_label")}
-              </NavLink>
-              <button
-                onClick={handleLogout}
-                style={{
-                  ...makeLinkStyle(false),
-                  border: "none",
-                  background: "#0f172a",
-                  color: "#e5f0ff",
-                }}
-              >
-                {t("nav_logout")}
-              </button>
-            </>
-          ) : (
-            <>
-              <NavLink to="/login" style={({ isActive }) => makeLinkStyle(isActive)}>
-                {t("nav_login")}
-              </NavLink>
-              <NavLink
-                to="/signuppage"
-                style={{
-                  ...linkBaseStyle,
-                  background: "#0f172a",
-                  color: "#e5f0ff",
-                }}
-              >
-                {t("nav_signup")}
-              </NavLink>
-            </>
-          )}
-        </div>
-      </nav>
+            <section className="app-menu-section">
+              <p className="app-menu-heading">{t("nav_language")}</p>
+              <div className="app-menu-langs">
+                {renderLanguageButtons("app-menu-lang", closeMenu)}
+              </div>
+            </section>
 
-      <div style={{ paddingTop: NAV_HEIGHT + 16 }}>
+            <section className="app-menu-section app-menu-actions">
+              {user ? (
+                <>
+                  <NavLink
+                    to="/profile"
+                    className="app-menu-action"
+                    onClick={closeMenu}
+                  >
+                    {t("profile_nav_label")}
+                  </NavLink>
+                  <button
+                    type="button"
+                    className="app-menu-action app-menu-action--solid"
+                    onClick={handleLogout}
+                  >
+                    {t("nav_logout")}
+                  </button>
+                </>
+              ) : (
+                <>
+                  <NavLink
+                    to="/login"
+                    className="app-menu-action"
+                    onClick={closeMenu}
+                  >
+                    {t("nav_login")}
+                  </NavLink>
+                  <NavLink
+                    to="/signuppage"
+                    className="app-menu-action app-menu-action--solid"
+                    onClick={closeMenu}
+                  >
+                    {t("nav_signup")}
+                  </NavLink>
+                </>
+              )}
+            </section>
+          </div>
+        </>
+      )}
+
+      <main id="main-content" className="app-main" tabIndex={-1}>
         <Suspense fallback={<div className="status-page">{t("common_loading")}</div>}>
           <Routes>
             <Route path="/" element={<Home />} />
@@ -254,7 +328,7 @@ export default function Nav() {
             <Route path="*" element={<NotFoundPage />} />
           </Routes>
         </Suspense>
-      </div>
+      </main>
     </div>
   );
 }

@@ -65,6 +65,7 @@ See [`.env.example`](.env.example), [`backend/.env.example`](backend/.env.exampl
 - **Backend:** `backend/server.cjs` exposes `/api/health`, cached `/api/parking`, authenticated `/api/speedo-ai-text`, and transactional `/api/ratings`. It uses Helmet, rate limits, input validation, request timeouts, native `fetch`, and Firebase ID-token verification.
 - **Data:** private profiles, public rider profiles, routes, ride requests, per-route request locks, server-only ratings, traffic updates, contact reports, parking slots/vehicles, RTDB buzzers, and licence uploads. See [the data model](docs/DATA_MODEL.md).
 - **Internationalization:** English, Marathi, and Hindi dictionaries with a cached `createT` translator, interpolation, and a parity check.
+- **UI:** a fixed glassy navigation bar collapses into an accessible mobile menu below 1080px; a bottom quick-action bar appears on phones. Shared design tokens, soft surfaces, focus rings, 44px touch targets, hover lifts, staggered entrance motion, and `prefers-reduced-motion` support live in `src/ui-enhancements.css` and `src/nav.css`.
 
 ## Roles
 

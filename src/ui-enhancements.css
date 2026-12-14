@@ -1,0 +1,716 @@
+/* Speedo UI polish: tokens, responsive ergonomics, micro-interactions, and motion. */
+
+:root {
+  --ui-bg: #f5f7fb;
+  --ui-bg-glow: rgba(37, 99, 235, 0.12);
+  --ui-bg-glow-2: rgba(124, 58, 237, 0.1);
+  --ui-surface: rgba(255, 255, 255, 0.88);
+  --ui-surface-solid: #ffffff;
+  --ui-text: #0f172a;
+  --ui-muted: #64748b;
+  --ui-border: rgba(148, 163, 184, 0.3);
+  --ui-accent: #2563eb;
+  --ui-accent-2: #7c3aed;
+  --ui-accent-soft: #dbeafe;
+  --ui-focus: rgba(37, 99, 235, 0.38);
+  --ui-shadow-sm: 0 10px 26px rgba(15, 23, 42, 0.09);
+  --ui-shadow-md: 0 20px 48px rgba(15, 23, 42, 0.14);
+  --ui-shadow-lg: 0 30px 76px rgba(15, 23, 42, 0.2);
+  --ui-radius-sm: 12px;
+  --ui-radius-md: 20px;
+  --ui-radius-lg: 28px;
+  --ui-ease: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+html[data-theme="dark"] {
+  --ui-bg: #050b18;
+  --ui-bg-glow: rgba(59, 130, 246, 0.16);
+  --ui-bg-glow-2: rgba(167, 139, 250, 0.12);
+  --ui-surface: rgba(15, 23, 42, 0.86);
+  --ui-surface-solid: #0f172a;
+  --ui-text: #f8fafc;
+  --ui-muted: #94a3b8;
+  --ui-border: rgba(148, 163, 184, 0.2);
+  --ui-accent: #60a5fa;
+  --ui-accent-2: #a78bfa;
+  --ui-accent-soft: rgba(30, 58, 138, 0.6);
+  --ui-focus: rgba(96, 165, 250, 0.42);
+  --ui-shadow-sm: 0 10px 30px rgba(0, 0, 0, 0.32);
+  --ui-shadow-md: 0 22px 54px rgba(0, 0, 0, 0.44);
+  --ui-shadow-lg: 0 32px 80px rgba(0, 0, 0, 0.58);
+}
+
+@keyframes ui-fade {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes ui-rise {
+  from {
+    opacity: 0;
+    transform: translateY(18px) scale(0.99);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes ui-pop {
+  0% {
+    opacity: 0;
+    transform: translateY(12px) scale(0.94);
+  }
+  70% {
+    transform: translateY(-2px) scale(1.02);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes ui-toast-in {
+  from {
+    opacity: 0;
+    transform: translateX(24px) scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0) scale(1);
+  }
+}
+
+@keyframes ui-float {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-6px); }
+}
+
+html {
+  scroll-behavior: smooth;
+  scroll-padding-top: calc(var(--ui-nav-height, 72px) + 24px);
+}
+
+body {
+  min-height: 100vh;
+  background:
+    radial-gradient(900px 480px at 6% -10%, var(--ui-bg-glow), transparent 62%),
+    radial-gradient(760px 440px at 100% 0%, var(--ui-bg-glow-2), transparent 58%),
+    var(--ui-bg);
+  background-attachment: fixed;
+  color: var(--ui-text);
+  -webkit-font-smoothing: antialiased;
+}
+
+body [id] {
+  scroll-margin-top: calc(var(--ui-nav-height, 72px) + 24px);
+}
+
+::selection {
+  background: var(--ui-accent-soft);
+  color: var(--ui-text);
+}
+
+:focus-visible {
+  outline: 3px solid var(--ui-focus);
+  outline-offset: 3px;
+}
+
+body a {
+  transition: color 0.2s ease, background 0.2s ease, opacity 0.2s ease;
+}
+
+body h1,
+body h2,
+body h3 {
+  letter-spacing: -0.02em;
+}
+
+body p {
+  line-height: 1.65;
+}
+
+/* Entrance motion for major regions. */
+body .animate-fade-in {
+  animation: ui-rise 0.7s var(--ui-ease) both;
+}
+
+body .home-page > section {
+  animation: ui-rise 0.7s var(--ui-ease) both;
+}
+
+body .home-page > section:nth-of-type(2) { animation-delay: 0.05s; }
+body .home-page > section:nth-of-type(3) { animation-delay: 0.1s; }
+body .home-page > section:nth-of-type(4) { animation-delay: 0.15s; }
+body .home-page > section:nth-of-type(5) { animation-delay: 0.2s; }
+body .home-page > section:nth-of-type(6) { animation-delay: 0.25s; }
+body .home-page > section:nth-of-type(7) { animation-delay: 0.3s; }
+body .home-page > section:nth-of-type(8) { animation-delay: 0.35s; }
+body .home-page > footer {
+  animation: ui-rise 0.7s 0.4s var(--ui-ease) both;
+}
+
+body :is(
+  .admin-panel,
+  .status-page,
+  .login-card,
+  .signup-card,
+  .profile-card,
+  .contactFormSection,
+  .passenger-form-card,
+  .rider-form-card,
+  .traffic-stats-card,
+  .traffic-impact-card,
+  .dashboard-card,
+  .parking-option-card,
+  .speedo-info__card,
+  .hotspot-card,
+  .police-rider-card,
+  .rider-request-card,
+  .rewards-card,
+  .safety-strip-card,
+  .helps-card,
+  .stat-card,
+  .roles-card,
+  .snapshot-tile,
+  .ad-modal
+) {
+  animation: ui-rise 0.62s var(--ui-ease) both;
+}
+
+body :is(
+  .helps-grid,
+  .stats-grid,
+  .roles-grid,
+  .snapshot-tiles,
+  .admin-grid,
+  .slot-list,
+  .speedo-info__grid,
+  .parking-options-grid,
+  .traffic-impact-grid,
+  .hotspots-cards
+) > * {
+  animation: ui-rise 0.55s var(--ui-ease) both;
+}
+
+body :is(
+  .helps-grid,
+  .stats-grid,
+  .roles-grid,
+  .snapshot-tiles,
+  .admin-grid,
+  .slot-list,
+  .speedo-info__grid,
+  .parking-options-grid,
+  .traffic-impact-grid,
+  .hotspots-cards
+) > *:nth-child(2) { animation-delay: 0.05s; }
+body :is(
+  .helps-grid,
+  .stats-grid,
+  .roles-grid,
+  .snapshot-tiles,
+  .admin-grid,
+  .slot-list,
+  .speedo-info__grid,
+  .parking-options-grid,
+  .traffic-impact-grid,
+  .hotspots-cards
+) > *:nth-child(3) { animation-delay: 0.1s; }
+body :is(
+  .helps-grid,
+  .stats-grid,
+  .roles-grid,
+  .snapshot-tiles,
+  .admin-grid,
+  .slot-list,
+  .speedo-info__grid,
+  .parking-options-grid,
+  .traffic-impact-grid,
+  .hotspots-cards
+) > *:nth-child(4) { animation-delay: 0.15s; }
+body :is(
+  .helps-grid,
+  .stats-grid,
+  .roles-grid,
+  .snapshot-tiles,
+  .admin-grid,
+  .slot-list,
+  .speedo-info__grid,
+  .parking-options-grid,
+  .traffic-impact-grid,
+  .hotspots-cards
+) > *:nth-child(n + 5) { animation-delay: 0.2s; }
+
+/* Consistent surfaces with a soft hover lift. */
+body :is(
+  .admin-panel,
+  .login-card,
+  .signup-card,
+  .profile-card,
+  .contactFormSection,
+  .passenger-form-card,
+  .rider-form-card,
+  .traffic-stats-card,
+  .traffic-impact-card,
+  .dashboard-card,
+  .parking-option-card,
+  .speedo-info__card,
+  .hotspot-card,
+  .police-rider-card,
+  .rider-request-card,
+  .rewards-card,
+  .safety-strip-card,
+  .helps-card,
+  .stat-card,
+  .roles-card,
+  .snapshot-tile,
+  .status-page,
+  .ad-modal
+) {
+  border: 1px solid var(--ui-border);
+  border-radius: var(--ui-radius-md);
+  background: var(--ui-surface);
+  box-shadow: var(--ui-shadow-sm);
+  backdrop-filter: blur(14px);
+  transition:
+    transform 0.28s var(--ui-ease),
+    box-shadow 0.28s var(--ui-ease),
+    border-color 0.28s ease,
+    background 0.28s ease;
+}
+
+body :is(
+  .admin-panel,
+  .login-card,
+  .signup-card,
+  .profile-card,
+  .contactFormSection,
+  .passenger-form-card,
+  .rider-form-card,
+  .traffic-stats-card,
+  .traffic-impact-card,
+  .dashboard-card,
+  .parking-option-card,
+  .speedo-info__card,
+  .hotspot-card,
+  .police-rider-card,
+  .rider-request-card,
+  .rewards-card,
+  .safety-strip-card,
+  .helps-card,
+  .stat-card,
+  .roles-card,
+  .snapshot-tile,
+  .ad-modal
+):hover {
+  transform: translateY(-4px);
+  border-color: var(--ui-accent);
+  box-shadow: var(--ui-shadow-md);
+}
+
+/* Touch-friendly controls and tactile micro-interactions. */
+body :is(
+  button,
+  .hero-btn,
+  .admin-btn,
+  .roles-btn,
+  .status-page-link,
+  .logout-btn,
+  .btn-primary,
+  .btn-secondary,
+  .contactSubmit,
+  .login-btn-primary,
+  .signup-btn-primary,
+  .login-btn-google,
+  .signup-btn-google,
+  .parking-hotspot-search-btn,
+  .field-button,
+  .ad-close-btn,
+  .speedobot-input-row button,
+  .rating-actions button
+) {
+  min-height: 44px;
+  transition:
+    transform 0.2s var(--ui-ease),
+    box-shadow 0.2s var(--ui-ease),
+    background 0.2s ease,
+    color 0.2s ease,
+    border-color 0.2s ease;
+}
+
+body :is(
+  button,
+  .hero-btn,
+  .admin-btn,
+  .roles-btn,
+  .status-page-link,
+  .logout-btn,
+  .btn-primary,
+  .btn-secondary,
+  .contactSubmit,
+  .login-btn-primary,
+  .signup-btn-primary,
+  .login-btn-google,
+  .signup-btn-google,
+  .parking-hotspot-search-btn,
+  .field-button,
+  .ad-close-btn,
+  .speedobot-input-row button,
+  .rating-actions button
+):not(:disabled):not(.app-icon-button):not(.app-menu-button):not(.app-lang-button):not(.app-menu-lang):not(.app-menu-action):not(.app-menu-backdrop):not(.speedobot-toggle):not(.speedobot-voice-btn):not(.speedobot-close-btn):not(.back-to-top):hover {
+  transform: translateY(-2px);
+  box-shadow: var(--ui-shadow-sm);
+}
+
+body :is(
+  button,
+  .hero-btn,
+  .admin-btn,
+  .roles-btn,
+  .status-page-link,
+  .logout-btn,
+  .btn-primary,
+  .btn-secondary,
+  .contactSubmit,
+  .login-btn-primary,
+  .signup-btn-primary,
+  .login-btn-google,
+  .signup-btn-google,
+  .parking-hotspot-search-btn,
+  .field-button,
+  .ad-close-btn,
+  .speedobot-input-row button,
+  .rating-actions button
+):not(:disabled):not(.app-icon-button):not(.app-menu-button):not(.app-lang-button):not(.app-menu-lang):not(.app-menu-action):not(.app-menu-backdrop):not(.speedobot-toggle):not(.speedobot-voice-btn):not(.speedobot-close-btn):not(.back-to-top):active {
+  transform: translateY(0) scale(0.98);
+}
+
+body button:disabled {
+  cursor: not-allowed;
+  opacity: 0.6;
+}
+
+body :is(
+  input,
+  select,
+  textarea,
+  .admin-input,
+  .admin-select,
+  .login-input,
+  .signup-input,
+  .field-input,
+  .contactInput,
+  .contactSelect,
+  .contactTextarea,
+  .parking-hotspot-select,
+  .rating-select,
+  .speedobot-input-row input
+) {
+  min-height: 44px;
+  border-radius: var(--ui-radius-sm);
+  border: 1px solid var(--ui-border);
+  background: var(--ui-surface-solid);
+  color: var(--ui-text);
+}
+
+body :is(
+  input,
+  select,
+  textarea,
+  .admin-input,
+  .admin-select,
+  .login-input,
+  .signup-input,
+  .field-input,
+  .contactInput,
+  .contactSelect,
+  .contactTextarea,
+  .parking-hotspot-select,
+  .rating-select,
+  .speedobot-input-row input
+):focus-visible {
+  border-color: var(--ui-accent);
+  box-shadow: 0 0 0 4px var(--ui-focus);
+  outline: none;
+}
+
+body input[type="checkbox"],
+body input[type="radio"],
+body input[type="range"] {
+  min-height: 0;
+  accent-color: var(--ui-accent);
+}
+
+/* Floating assistant, toasts, and dialogs. */
+body .speedobot-toggle {
+  width: 56px;
+  height: 56px;
+  min-height: 56px;
+  border: 1px solid rgba(255, 255, 255, 0.24);
+  background: linear-gradient(135deg, var(--ui-accent), var(--ui-accent-2));
+  box-shadow: var(--ui-shadow-md);
+  font-size: 1.45rem;
+  transition: transform 0.28s var(--ui-ease), box-shadow 0.28s var(--ui-ease);
+}
+
+body .speedobot-toggle:hover {
+  transform: translateY(-3px) rotate(-6deg);
+  box-shadow: var(--ui-shadow-lg);
+}
+
+body .speedobot-window {
+  width: min(340px, calc(100vw - 24px));
+  border: 1px solid var(--ui-border);
+  border-radius: var(--ui-radius-md);
+  background: var(--ui-surface-solid);
+  box-shadow: var(--ui-shadow-lg);
+  animation: ui-pop 0.3s var(--ui-ease) both;
+}
+
+body .speedobot-header {
+  padding: 12px 14px;
+  background: linear-gradient(105deg, var(--ui-accent), var(--ui-accent-2));
+  font-weight: 800;
+}
+
+body .speedobot-voice-btn,
+body .speedobot-close-btn {
+  width: 36px;
+  height: 36px;
+  min-height: 36px;
+  border-radius: 11px;
+  background: rgba(255, 255, 255, 0.16);
+  font-size: 1.05rem;
+}
+
+body .speedobot-messages {
+  background: var(--ui-bg);
+}
+
+body .speedobot-msg {
+  padding: 9px 12px;
+  border-radius: 14px;
+  animation: ui-rise 0.28s var(--ui-ease) both;
+}
+
+body .speedobot-msg-user {
+  background: linear-gradient(135deg, var(--ui-accent), var(--ui-accent-2));
+}
+
+body .speedobot-msg-bot {
+  background: var(--ui-surface);
+  color: var(--ui-text);
+}
+
+body .speedobot-input-row {
+  padding: 10px;
+  border-top: 1px solid var(--ui-border);
+  background: var(--ui-surface-solid);
+}
+
+body .speedobot-input-row button {
+  border-radius: 12px;
+  background: var(--ui-accent);
+}
+
+body .toast {
+  border-radius: 16px;
+  animation: ui-toast-in 0.35s var(--ui-ease) both;
+}
+
+body .ad-backdrop {
+  backdrop-filter: blur(6px);
+  animation: ui-fade 0.22s ease both;
+}
+
+body .ad-modal {
+  animation: ui-pop 0.38s var(--ui-ease) both;
+}
+
+body .ad-close-btn {
+  border-radius: 999px;
+  background: linear-gradient(135deg, var(--ui-accent), var(--ui-accent-2));
+}
+
+/* Mobile quick actions and back-to-top control. */
+body .mobile-quick-nav {
+  display: none;
+}
+
+body .back-to-top {
+  position: fixed;
+  right: 18px;
+  bottom: 92px;
+  z-index: 79;
+  width: 48px;
+  height: 48px;
+  min-height: 48px;
+  display: grid;
+  place-items: center;
+  border: 1px solid var(--ui-border);
+  border-radius: 999px;
+  background: var(--ui-surface-solid);
+  color: var(--ui-accent);
+  box-shadow: var(--ui-shadow-md);
+  font-size: 1.3rem;
+  opacity: 0;
+  pointer-events: none;
+  transform: translateY(14px) scale(0.92);
+  transition: opacity 0.25s ease, transform 0.25s var(--ui-ease), box-shadow 0.25s ease;
+}
+
+body .back-to-top.is-visible {
+  opacity: 1;
+  pointer-events: auto;
+  transform: translateY(0) scale(1);
+}
+
+body .back-to-top:hover {
+  transform: translateY(-3px);
+  box-shadow: var(--ui-shadow-lg);
+}
+
+@media (max-width: 760px) {
+  body .app-main {
+    padding-bottom: calc(92px + env(safe-area-inset-bottom));
+  }
+
+  body .mobile-quick-nav {
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 80;
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 4px;
+    padding: 7px 8px calc(7px + env(safe-area-inset-bottom));
+    background: var(--ui-surface);
+    border-top: 1px solid var(--ui-border);
+    box-shadow: 0 -12px 32px rgba(15, 23, 42, 0.12);
+    backdrop-filter: blur(18px);
+    animation: ui-rise 0.45s var(--ui-ease) both;
+  }
+
+  body .mobile-quick-nav a {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 3px;
+    min-height: 54px;
+    padding: 6px 4px;
+    border-radius: 14px;
+    color: var(--ui-muted);
+    font-size: 0.7rem;
+    font-weight: 700;
+    text-align: center;
+    text-decoration: none;
+    transition: background 0.2s ease, color 0.2s ease, transform 0.2s var(--ui-ease);
+  }
+
+  body .mobile-quick-nav a i {
+    font-size: 1.25rem;
+  }
+
+  body .mobile-quick-nav a:hover {
+    transform: translateY(-2px);
+  }
+
+  body .mobile-quick-nav a.is-active {
+    background: var(--ui-accent-soft);
+    color: var(--ui-accent);
+  }
+
+  body .speedobot-toggle {
+    bottom: calc(84px + env(safe-area-inset-bottom));
+    right: 12px;
+  }
+
+  body .speedobot-window {
+    right: 12px;
+    bottom: calc(150px + env(safe-area-inset-bottom));
+    max-height: min(420px, calc(100vh - 220px));
+  }
+
+  body .back-to-top {
+    right: 12px;
+    bottom: calc(148px + env(safe-area-inset-bottom));
+  }
+
+  body .toast {
+    top: calc(var(--ui-nav-height, 64px) + 10px);
+    left: 12px;
+    right: 12px;
+    width: auto;
+    min-width: 0;
+  }
+
+  body .hero-actions {
+    display: grid;
+    grid-template-columns: 1fr;
+  }
+
+  body .hero-btn {
+    width: 100%;
+  }
+
+  body .footer-inner,
+  body .snapshot-section,
+  body .safety-strip,
+  body .how-grid,
+  body .roles-grid,
+  body .admin-panel-header,
+  body .contactShell,
+  body .hotspots-layout,
+  body .passenger-top,
+  body .rider-top {
+    grid-template-columns: 1fr;
+  }
+
+  body .hero-phone {
+    width: min(270px, 82vw);
+    height: min(480px, 145vw);
+  }
+}
+
+@media (max-width: 480px) {
+  body .hero-section {
+    padding-top: 40px;
+  }
+
+  body .hero-title {
+    font-size: clamp(1.9rem, 9vw, 2.5rem);
+  }
+
+  body .section-title {
+    font-size: clamp(1.45rem, 7vw, 2rem);
+  }
+
+  body .admin-panel,
+  body .status-page {
+    padding: 18px;
+  }
+
+  body .app-menu-links {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+
+  body .back-to-top,
+  body .speedobot-toggle,
+  body :is(button, .hero-btn, .admin-btn):hover {
+    transform: none !important;
+  }
+}
