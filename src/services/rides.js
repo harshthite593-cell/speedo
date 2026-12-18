@@ -48,6 +48,8 @@ async function enrichRouteWithRider(route) {
     riderName: profile.name || route.riderName || "Rider",
     vehicleRegNo: profile.vehicleRegNo || "",
     riderRatingAvg: Number(profile.ratingAvg || 0),
+    riderRatingCount: Number(profile.ratingCount || 0),
+    riderVerificationStatus: profile.riderVerificationStatus || "none",
   };
 }
 

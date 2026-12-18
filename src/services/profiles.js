@@ -73,7 +73,7 @@ export async function ensureUserProfiles(user) {
   }
   if (!publicSnap.exists()) {
     batch.set(publicRef, {
-      ...publicProfileFields(fields),
+      ...publicProfileFields(userSnap.exists() ? userSnap.data() : fields),
       createdAt: serverTimestamp(),
     });
     hasWrites = true;

@@ -210,7 +210,10 @@ service cloud.firestore {
 
     match /users/{userId} {
       allow read: if isOwner(userId) || isPolice() || isAdmin();
-      allow create: if isOwner(userId) && validUser(request.resource.data);
+      allow create: if isOwner(userId) && validUser(request.resource.data) &&
+        oneOf(request.resource.data.get('riderVerificationStatus', 'none'), ['none', 'pending']) &&
+        request.resource.data.get('ratingAvg', 0) == 0 &&
+        request.resource.data.get('ratingCount', 0) == 0;
       allow update: if isOwner(userId) &&
         request.resource.data.diff(resource.data).affectedKeys().hasOnly([
           'name', 'phone', 'vehicleRegNo', 'gender', 'licenceImageUrl', 'updatedAt'
@@ -226,8 +229,15 @@ service cloud.firestore {
 
     match /riderProfiles/{userId} {
       allow read: if true;
-      allow create, update: if (isOwner(userId) || isPolice() || isAdmin()) &&
-        validPublicProfile(request.resource.data);
+      allow create: if (isPolice() || isAdmin() || (isOwner(userId) &&
+        existsAfter(/databases/$(database)/documents/users/$(userId)) &&
+        request.resource.data.riderVerificationStatus == getAfter(/databases/$(database)/documents/users/$(userId)).data.get('riderVerificationStatus', 'none') &&
+        request.resource.data.ratingAvg == getAfter(/databases/$(database)/documents/users/$(userId)).data.get('ratingAvg', 0) &&
+        request.resource.data.ratingCount == getAfter(/databases/$(database)/documents/users/$(userId)).data.get('ratingCount', 0))) && validPublicProfile(request.resource.data);
+      allow update: if isOwner(userId) && validPublicProfile(request.resource.data) &&
+        request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name', 'vehicleRegNo']);
+      allow update: if (isPolice() || isAdmin()) && validPublicProfile(request.resource.data) &&
+        request.resource.data.diff(resource.data).affectedKeys().hasOnly(['riderVerificationStatus']);
       allow delete: if false;
     }
 

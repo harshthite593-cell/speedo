@@ -17,6 +17,7 @@ import {
   submitRideRating,
 } from "./services/rides";
 import LiveRideShare from "./components/LiveRideShare";
+import RideTimeline from "./components/RideTimeline";
 import "./passenger.css";
 
 export default function PassengerPage() {
@@ -33,6 +34,8 @@ export default function PassengerPage() {
   const [routes, setRoutes] = useState([]);
   const [activeRequest, setActiveRequest] = useState(null);
   const activeRequestRef = useRef(null);
+  const observedInProgress = useRef(new Set());
+  const handledCompletion = useRef(new Set());
   const [vehicleConfirmed, setVehicleConfirmed] = useState(false);
   const [showRating, setShowRating] = useState(false);
   const [rating, setRating] = useState(5);
@@ -57,10 +60,13 @@ export default function PassengerPage() {
           );
         const next = requests[0] || null;
         const previous = activeRequestRef.current;
-        if (previous?.status === "in_progress" && !next) {
-          setRatingRequestId(previous.id);
-          setRatingRiderName(previous.riderName || t("common_rider"));
-          setShowRating(true);
+        if (next?.status === "in_progress") observedInProgress.current.add(next.id);
+        if (previous && next && previous.id === next.id && previous.status !== next.status && ["accepted", "in_progress"].includes(next.status)) {
+          const message = t(`timeline_notice_${next.status}`);
+          showToast(message, "info");
+          if (typeof window.Notification === "function" && window.Notification.permission === "granted") {
+            try { new window.Notification("Speedo", { body: message, tag: `speedo-${next.id}-${next.status}` }); } catch { /* optional */ }
+          }
         }
         activeRequestRef.current = next;
         setActiveRequest(next);
@@ -75,9 +81,21 @@ export default function PassengerPage() {
     if (!user) return undefined;
     return onSnapshot(query(collection(db, "rideRequests"), where("passengerId", "==", user.uid), where("status", "==", "completed"), orderBy("endedAt", "desc"), limit(1)), (snapshot) => {
       const completed = snapshot.docs.map((item) => ({ id: item.id, ...item.data() })).sort((a, b) => (toDate(b.endedAt)?.getTime() || 0) - (toDate(a.endedAt)?.getTime() || 0));
-      setReportRide(completed[0] || null);
+      const latest = completed[0] || null;
+      setReportRide(latest);
+      if (latest && observedInProgress.current.has(latest.id) && !handledCompletion.current.has(latest.id)) {
+        handledCompletion.current.add(latest.id);
+        setRatingRequestId(latest.id);
+        setRatingRiderName(latest.riderName || t("common_rider"));
+        setShowRating(true);
+        const message = t("timeline_notice_completed");
+        showToast(message, "success");
+        if (typeof window.Notification === "function" && window.Notification.permission === "granted") {
+          try { new window.Notification("Speedo", { body: message, tag: `speedo-${latest.id}-completed` }); } catch { /* optional */ }
+        }
+      }
     }, () => {});
-  }, [user]);
+  }, [user, showToast, t]);
 
   const handleSearch = async () => {
     if (!startArea || !endArea || !desiredTime) {
@@ -236,6 +254,7 @@ export default function PassengerPage() {
           </div>
         )}
 
+        <RideTimeline ride={activeRequest || reportRide} t={t} />
         {(activeRequest || reportRide) && <section className="passenger-form-card ride-report">
           <h2>{t("ride_report_title")}</h2>
           <p>{t("ride_report_note")}</p>
@@ -323,6 +342,9 @@ export default function PassengerPage() {
                     ? `${Number(route.riderRatingAvg).toFixed(1)} ★`
                     : t("passenger_no_rating")}
                 </p>
+                <p className="route-meta-item">{t("trust_status")}: <strong>{t(route.riderVerificationStatus === "verified" ? "trust_verified" : "trust_not_verified")}</strong></p>
+                <p className="route-meta-item">{t("trust_rating_count", { count: route.riderRatingCount || 0 })}</p>
+                <p className="route-meta-item"><small>{t("trust_note")}</small></p>
                 <p className="route-meta-item">
                   {t("passenger_seats")}: <strong>{Number(route.seatsAvailable || 0)}</strong>
                 </p>
