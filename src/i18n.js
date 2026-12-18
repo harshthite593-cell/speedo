@@ -1,5 +1,6 @@
 import { supplementalTranslations } from "./i18nSupplemental.js";
 import { uiTranslations } from "./i18nUi.js";
+import { progressTranslations } from "./i18nProgress.js";
 import { rideSafetyTranslations } from "./i18nRideSafety.js";
 import { aiTranslations } from "./i18nAi.js";
 
@@ -1299,6 +1300,10 @@ for (const language of Object.keys(aiTranslations)) {
 
 for (const language of Object.keys(rideSafetyTranslations)) {
   Object.assign(translations[language], rideSafetyTranslations[language]);
+}
+
+for (const language of Object.keys(progressTranslations)) {
+  Object.assign(translations[language], progressTranslations[language]);
 }
 
 const translationCache = new Map();

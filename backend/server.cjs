@@ -13,10 +13,11 @@ const {
 const { getAuth } = require("firebase-admin/auth");
 const { FieldValue, getFirestore } = require("firebase-admin/firestore");
 const aiCore = require("./ai/core.cjs");
+const { historicalEta, errorMetrics } = require("./ai/evaluation.cjs");
 const rideSecurity = require("./ride-security.cjs");
 const liveShare = require("./live-share.cjs");
 const { parseCommandWithLlm } = require("./ai/llm.cjs");
-const { loadDispatcherData, persistInsights, logAiCommand } = require("./ai/store.cjs");
+const { loadDispatcherData, loadEtaHistory, persistInsights, logAiCommand } = require("./ai/store.cjs");
 
 dotenv.config({ path: path.join(__dirname, ".env") });
 
@@ -350,6 +351,31 @@ app.post(
     }
   }
 );
+
+// ETA uses only aggregate completed-ride durations; no passenger records leave the server.
+let etaCache = { data: null, at: 0 };
+let etaRefresh = null;
+app.get("/api/ai/eta", aiLimiter, async (req, res) => {
+  const from = String(req.query.from || ""), to = String(req.query.to || "");
+  if (!aiCore.PLACES.includes(from) || !aiCore.PLACES.includes(to) || from === to) return res.status(400).json({ error: "Choose two different fixed locations." });
+  try {
+    if (!etaCache.data || Date.now() - etaCache.at > 60000) {
+      if (!etaRefresh) {
+        etaRefresh = loadEtaHistory(getAdminServices().firestore)
+          .then(data => { etaCache = { data, at: Date.now() }; })
+          .finally(() => { etaRefresh = null; });
+      }
+      await etaRefresh;
+    }
+    return res.json({ ...historicalEta(etaCache.data, from, to), source: "historical" });
+  } catch { return res.status(503).json({ error: "Historical estimates are unavailable." }); }
+});
+
+// Explicitly synthetic fixture, not real-world accuracy or evidence of performance.
+app.get("/api/ai/evaluation", aiLimiter, (_req, res) => {
+  const rows = [{ actual: 4, predicted: 3 }, { actual: 2, predicted: 4 }, { actual: 7, predicted: 6 }, { actual: 5, predicted: 5 }];
+  return res.json({ source: "synthetic_example", metrics: errorMetrics(rows), productionMetricsAvailable: false });
+});
 
 app.get("/api/ai/demand", aiLimiter, async (req, res) => {
   try {

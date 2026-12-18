@@ -2,6 +2,8 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { useLanguage } from "./LanguageContext";
 import { useToast } from "./ToastContext";
 import { createT } from "./i18n";
+import TripInsights from "./components/TripInsights";
+import EvaluationPanel from "./components/EvaluationPanel";
 import "./aiDispatcher.css";
 
 function percent(value) {
@@ -96,7 +98,7 @@ export default function AIDispatcherPage() {
       if (!response.ok) throw new Error("Safety check failed");
       setSafetyResult(await response.json());
     } catch {
-      setSafetyResult({ triggered: false });
+      setSafetyResult({ error: true });
     } finally {
       setSafetyBusy(false);
     }
@@ -161,6 +163,8 @@ export default function AIDispatcherPage() {
 
       {error && <p className="ai-error" role="alert">{error}</p>}
       {loading && <p className="ai-loading">{t("ai_loading")}</p>}
+
+      <div className="ai-grid ai-extras"><TripInsights /><EvaluationPanel /></div>
 
       {data && (
         <>
@@ -355,7 +359,7 @@ export default function AIDispatcherPage() {
             </div>
             {safetyResult && (
               <p className={`ai-safety-result${safetyResult.triggered ? " is-triggered" : ""}`} role="status">
-                {safetyResult.triggered ? t("ai_safety_triggered") : t("ai_safety_safe")}
+                {safetyResult.error ? t("safety_check_failed") : safetyResult.triggered ? t("ai_safety_triggered") : t("ai_safety_safe")}
               </p>
             )}
             <p className="ai-safety-note">{t("ai_safety_note")}</p>

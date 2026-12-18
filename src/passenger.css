@@ -601,3 +601,9 @@
 @media (prefers-reduced-motion: reduce) { .ride-code-display { animation: none; } }
 .ride-sharing { margin-top: 1rem; padding: 1rem; border: 1px solid #9ca3af; border-radius: .8rem; }
 .ride-sharing input { display: block; width: 100%; padding: .6rem; margin: .5rem 0; }
+.ride-timeline { margin: 1rem 0; }
+.ride-timeline ol { display: flex; flex-wrap: wrap; gap: 1rem; list-style: none; padding: 0; }
+.ride-timeline li { display: flex; align-items: center; gap: .5rem; opacity: .65; }
+.ride-timeline li.is-done { opacity: 1; }
+.ride-timeline li > span { display: grid; place-items: center; width: 2rem; height: 2rem; border-radius: 50%; background: #dbeafe; color: #1e40af; font-weight: 700; }
+.ride-timeline li small { display: block; }

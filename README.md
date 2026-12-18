@@ -115,3 +115,7 @@ ISC
 ### Ride safety and demo
 
 Run `npm ci && npm run demo` to start the web app and API locally. The AI dispatcher has sample data without credentials; real booking, in-app ride codes, reports, and location sharing require configured Firebase and an authenticated passenger/rider. See [ride safety and deployment requirements](docs/RIDE_SAFETY.md), including TTL configuration and same-origin API proxying. Ride codes are shown in the passenger app (not sent by SMS). Live-location sharing is opt-in. Payments and rider payouts are not implemented.
+
+### Ride progress and installability
+
+The passenger page includes an open-page ride timeline and optional browser notifications. The dispatcher offers a historical trip-duration estimate only when enough completed trips exist; it is not a live pickup ETA. Speedo can be installed in supporting browsers, but the offline screen is only a fallback—not offline booking or location tracking. See [progress and trust deployment notes](docs/PROGRESS_FEATURES.md), including the required audit of existing rider profiles. SMS and payments remain unimplemented.

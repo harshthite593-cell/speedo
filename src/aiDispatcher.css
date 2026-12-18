@@ -599,3 +599,7 @@ body .ai-empty {
     transform: none !important;
   }
 }
+.ai-extras { margin: 1rem 0; }
+.trip-insights__form { display: flex; flex-wrap: wrap; align-items: end; gap: .75rem; }
+.trip-insights__form label { display: grid; gap: .3rem; flex: 1 1 11rem; }
+.trip-insights__form input, .trip-insights__form select { width: 100%; min-height: 44px; padding: .5rem; border: 1px solid #94a3b8; border-radius: .6rem; }

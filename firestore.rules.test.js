@@ -222,6 +222,18 @@ describe("Firestore user and profile rules", () => {
     );
   });
 
+  it("prevents owners from forging verification and ratings", async () => {
+    const alice = env.authenticatedContext("alice");
+    await assertFails(setDoc(doc(alice.firestore(), "users/alice"), userData("alice", { riderVerificationStatus: "verified" })));
+    await assertSucceeds(setDoc(doc(alice.firestore(), "users/alice"), userData("alice")));
+    const bob = env.authenticatedContext("bob");
+    await assertSucceeds(setDoc(doc(bob.firestore(), "users/bob"), userData("bob", { riderVerificationStatus: "pending" })));
+    await assertFails(setDoc(doc(alice.firestore(), "riderProfiles/alice"), publicProfileData({ riderVerificationStatus: "verified" })));
+    await assertSucceeds(setDoc(doc(alice.firestore(), "riderProfiles/alice"), publicProfileData()));
+    await assertFails(updateDoc(doc(alice.firestore(), "riderProfiles/alice"), { riderVerificationStatus: "verified" }));
+    await assertFails(updateDoc(doc(alice.firestore(), "riderProfiles/alice"), { ratingAvg: 5, ratingCount: 100 }));
+  });
+
   it("lets police, but not the profile owner, change verification status", async () => {
     await seed((firestore) =>
       setDoc(doc(firestore, "users/alice"), userData("alice"))

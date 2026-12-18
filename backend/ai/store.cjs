@@ -62,6 +62,20 @@ async function loadDispatcherData(firestore) {
   };
 }
 
+// Only read fields required for route-duration estimates, not user data or other AI inputs.
+async function loadEtaHistory(firestore) {
+  const [routeSnapshot, rideSnapshot] = await Promise.all([
+    firestore.collection("routes").limit(400).select("startArea", "endArea").get(),
+    firestore.collection("rideRequests").where("status", "==", "completed").limit(800).select("status", "routeId", "startedAt", "endedAt").get(),
+  ]);
+  const routes = new Map(routeSnapshot.docs.map(doc => [doc.id, doc.data()]));
+  return rideSnapshot.docs.map(doc => {
+    const ride = doc.data();
+    const route = routes.get(ride.routeId) || {};
+    return { status: ride.status, startArea: route.startArea, endArea: route.endArea, startedAt: ride.startedAt, endedAt: ride.endedAt };
+  });
+}
+
 function insightDocId(insight) {
   return `${insight.hotspot}_${insight.timeBucket}`
     .replace(/[^A-Za-z0-9_-]/g, "_")
@@ -99,6 +113,7 @@ async function logAiCommand(firestore, { userUid, intent, source, createdAt }) {
 
 module.exports = {
   loadDispatcherData,
+  loadEtaHistory,
   persistInsights,
   logAiCommand,
   buildParkingRecords,
