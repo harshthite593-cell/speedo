@@ -23,7 +23,8 @@
     "test:rules:run": "vitest run --config vitest.rules.config.js",
     "emulators": "firebase emulators:start --project demo-speedo",
     "claim:role": "node scripts/set-claim.mjs",
-    "check": "npm run lint && npm run test:i18n && npm run test && npm run build"
+    "check": "npm run lint && npm run test:i18n && npm run test && npm run build",
+    "demo": "npm run dev:all"
   },
   "dependencies": {
     "chart.js": "^4.6.3",

@@ -20,7 +20,8 @@ import { isActiveTraffic } from "./utils/traffic";
 import { isValidTimeWindow } from "./utils/validation";
 import {
   acceptRideRequest,
-  pendingRideRequestQuery,
+  riderActiveRideQuery,
+  verifyRideCode,
   rejectRideRequest,
 } from "./services/rides";
 import ThreeSecondAd from "./ThreeSecondAd";
@@ -34,7 +35,7 @@ const statusKeyMap = {
 };
 
 export default function RiderPage() {
-  const { user } = useAuth();
+  const { user, getIdToken } = useAuth();
   const { showToast } = useToast();
   const { language } = useLanguage();
   const t = createT(language);
@@ -46,6 +47,8 @@ export default function RiderPage() {
   const [seats, setSeats] = useState(1);
   const [charge, setCharge] = useState("");
   const [requests, setRequests] = useState([]);
+  const [codes, setCodes] = useState({});
+  const [verifying, setVerifying] = useState(false);
   const [trafficMessage, setTrafficMessage] = useState("");
   const [riderVerificationStatus, setRiderVerificationStatus] = useState("none");
   const [showAd, setShowAd] = useState(false);
@@ -73,7 +76,7 @@ export default function RiderPage() {
   useEffect(() => {
     if (!user) return undefined;
     const unsubscribe = onSnapshot(
-      pendingRideRequestQuery(user.uid),
+      riderActiveRideQuery(user.uid),
       (snapshot) => {
         setRequests(snapshot.docs.map((item) => ({ id: item.id, ...item.data() })));
       },
@@ -171,6 +174,16 @@ export default function RiderPage() {
     } catch {
       showToast(t("rider_toast_reject_error"), "error");
     }
+  };
+
+  const handleVerify = async (request) => {
+    setVerifying(true);
+    try {
+      await verifyRideCode(request.id, codes[request.id] || "", getIdToken);
+      setCodes((old) => ({ ...old, [request.id]: "" }));
+      showToast(t("ride_code_verified"), "success");
+    } catch (error) { showToast(error.message || t("ride_code_error"), "error"); }
+    finally { setVerifying(false); }
   };
 
   return (
@@ -274,12 +287,18 @@ export default function RiderPage() {
                 </p>
               </div>
               <div className="rider-request-actions">
+                {request.status === "pending" ? <>
                 <button className="btn-primary btn-primary--sm" onClick={() => handleAccept(request)}>
                   {t("rider_request_accept")}
                 </button>
                 <button className="btn-secondary btn-secondary--danger" onClick={() => handleReject(request)}>
                   {t("rider_request_reject")}
                 </button>
+                </> : <div className="ride-code-entry">
+                  <label htmlFor={`code-${request.id}`}>{t(request.status === "accepted" ? "ride_enter_start" : "ride_enter_end")}</label>
+                  <input id={`code-${request.id}`} inputMode="numeric" autoComplete="off" maxLength={6} value={codes[request.id] || ""} onChange={(e) => setCodes((old) => ({ ...old, [request.id]: e.target.value.replace(/\D/g, "") }))} />
+                  <button className="btn-primary btn-primary--sm" disabled={verifying || (codes[request.id] || "").length !== 6} onClick={() => handleVerify(request)}>{t("ride_verify")}</button>
+                </div>}
               </div>
             </div>
           ))}

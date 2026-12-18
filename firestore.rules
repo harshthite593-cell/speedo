@@ -154,15 +154,7 @@ service cloud.firestore {
           'status', 'riderName', 'riderPhone', 'vehicleRegNo', 'riderRatingAvg',
           'charge', 'acceptedAt', 'rejectedAt', 'startedAt', 'endedAt', 'updatedAt'
         ]) &&
-        oneOf(request.resource.data.status, ['accepted', 'rejected', 'in_progress', 'completed']) &&
-        validStatusTransition();
-    }
-
-    function validPassengerRequestUpdate() {
-      return request.resource.data.diff(resource.data).affectedKeys().hasOnly([
-          'status', 'startedAt', 'endedAt', 'updatedAt'
-        ]) &&
-        oneOf(request.resource.data.status, ['in_progress', 'completed']) &&
+        oneOf(request.resource.data.status, ['accepted', 'rejected']) &&
         validStatusTransition();
     }
 
@@ -251,7 +243,6 @@ service cloud.firestore {
         (resource.data.passengerId == uid() || resource.data.riderId == uid() || isPolice());
       allow create: if validRequestCreate(request.resource.data);
       allow update: if resource.data.riderId == uid() && validRiderRequestUpdate();
-      allow update: if resource.data.passengerId == uid() && validPassengerRequestUpdate();
       allow delete: if false;
     }
 
@@ -271,6 +262,28 @@ service cloud.firestore {
         isText(request.resource.data.activeRequestId, 0, 128) &&
         request.resource.data.updatedAt is timestamp;
       allow delete: if false;
+    }
+
+    // Server-only one-time ride codes; never expose these documents to clients.
+    match /rideCodes/{requestId} {
+      allow read, write: if false;
+    }
+
+    match /rideShares/{id} { allow read, write: if false; }
+    match /rideSharePointers/{id} { allow read, write: if false; }
+
+    match /riderReports/{reportId} {
+      allow read: if signedIn() && (resource.data.passengerId == uid() || isPolice() || isAdmin());
+      allow create: if signedIn() &&
+        request.resource.data.keys().hasOnly(['rideId', 'passengerId', 'riderId', 'message', 'createdAt']) &&
+        request.resource.data.passengerId == uid() &&
+        isText(request.resource.data.rideId, 1, 128) &&
+        isText(request.resource.data.message, 1, 2000) &&
+        request.resource.data.createdAt == request.time &&
+        exists(/databases/$(database)/documents/rideRequests/$(request.resource.data.rideId)) &&
+        get(/databases/$(database)/documents/rideRequests/$(request.resource.data.rideId)).data.passengerId == uid() &&
+        get(/databases/$(database)/documents/rideRequests/$(request.resource.data.rideId)).data.riderId == request.resource.data.riderId;
+      allow update, delete: if false;
     }
 
     match /ratings/{ratingId} {
