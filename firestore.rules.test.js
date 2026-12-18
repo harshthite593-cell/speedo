@@ -12,6 +12,7 @@ import {
   getDocs,
   query,
   setDoc,
+  serverTimestamp,
   updateDoc,
   where,
 } from "firebase/firestore";
@@ -348,13 +349,31 @@ describe("Firestore ride rules", () => {
         updatedAt: now(),
       })
     );
-    await assertSucceeds(
+    await assertFails(
       updateDoc(doc(passenger.firestore(), "rideRequests/req2"), {
         status: "in_progress",
         startedAt: now(),
         updatedAt: now(),
       })
     );
+    await assertFails(updateDoc(doc(rider.firestore(), "rideRequests/req2"), { status: "in_progress", startedAt: now(), updatedAt: now() }));
+  });
+
+  it("restricts code and share documents and binds reports to the passenger's ride", async () => {
+    await seed(async (firestore) => {
+      await setDoc(doc(firestore, "rideRequests/req1"), requestData("route1", "rider1", "passenger1", { status: "accepted" }));
+      await setDoc(doc(firestore, "rideCodes/req1"), { code: "123456" });
+      await setDoc(doc(firestore, "rideShares/secret"), { lat: 17 });
+    });
+    const passenger = env.authenticatedContext("passenger1");
+    const other = env.authenticatedContext("passenger2");
+    const report = { rideId: "req1", passengerId: "passenger1", riderId: "rider1", message: "Unsafe driving", createdAt: serverTimestamp() };
+    await assertFails(getDoc(doc(passenger.firestore(), "rideCodes/req1")));
+    await assertFails(getDoc(doc(passenger.firestore(), "rideShares/secret")));
+    await assertFails(setDoc(doc(other.firestore(), "riderReports/forged"), { ...report, passengerId: "passenger2" }));
+    await assertFails(setDoc(doc(passenger.firestore(), "riderReports/forged-rider"), { ...report, riderId: "other" }));
+    await assertSucceeds(setDoc(doc(passenger.firestore(), "riderReports/valid"), report));
+    await assertFails(getDoc(doc(other.firestore(), "riderReports/valid")));
   });
 
   it("permits reading a missing request lock but rejects forged lock ownership", async () => {

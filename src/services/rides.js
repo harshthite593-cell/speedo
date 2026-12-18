@@ -243,42 +243,22 @@ export async function rejectRideRequest(requestId, riderId) {
   });
 }
 
-async function transitionRide(requestId, fromStatus, toStatus, fieldName) {
-  const requestRef = doc(db, "rideRequests", requestId);
+export function riderActiveRideQuery(riderId) {
+  return query(collection(db, "rideRequests"), where("riderId", "==", riderId), where("status", "in", ["pending", "accepted", "in_progress"]));
+}
 
-  await runTransaction(db, async (transaction) => {
-    const requestSnap = await transaction.get(requestRef);
-    if (!requestSnap.exists()) throw new Error("REQUEST_NOT_FOUND");
-    const request = requestSnap.data();
-    if (request.status !== fromStatus) throw new Error("INVALID_STATUS");
-
-    transaction.update(requestRef, {
-      status: toStatus,
-      [fieldName]: serverTimestamp(),
-      updatedAt: serverTimestamp(),
-    });
-
-    if (toStatus === "completed") {
-      transaction.set(
-        doc(db, "rideRequestLocks", lockDocId(request.routeId, request.passengerId)),
-        {
-          routeId: request.routeId,
-          passengerId: request.passengerId,
-          activeRequestId: "",
-          updatedAt: serverTimestamp(),
-        }
-      );
-    }
+async function rideApi(requestId, action, getIdToken, body = {}) {
+  const token = await getIdToken();
+  if (!token) throw new Error("Authentication required.");
+  const response = await fetch(`/api/rides/${encodeURIComponent(requestId)}/${action}`, {
+    method: "POST", headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` }, body: JSON.stringify(body),
   });
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok) throw new Error(data.error || "Request failed.");
+  return data;
 }
-
-export function startRide(requestId) {
-  return transitionRide(requestId, "accepted", "in_progress", "startedAt");
-}
-
-export function endRide(requestId) {
-  return transitionRide(requestId, "in_progress", "completed", "endedAt");
-}
+export const getRideCode = (requestId, getIdToken) => rideApi(requestId, "code", getIdToken);
+export const verifyRideCode = (requestId, code, getIdToken) => rideApi(requestId, "verify-code", getIdToken, { code });
 
 export async function submitRideRating({ requestId, rating, getIdToken }) {
   const token = await getIdToken();

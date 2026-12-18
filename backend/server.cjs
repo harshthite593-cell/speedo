@@ -13,6 +13,8 @@ const {
 const { getAuth } = require("firebase-admin/auth");
 const { FieldValue, getFirestore } = require("firebase-admin/firestore");
 const aiCore = require("./ai/core.cjs");
+const rideSecurity = require("./ride-security.cjs");
+const liveShare = require("./live-share.cjs");
 const { parseCommandWithLlm } = require("./ai/llm.cjs");
 const { loadDispatcherData, persistInsights, logAiCommand } = require("./ai/store.cjs");
 
@@ -465,6 +467,51 @@ app.post("/api/ai/command", aiLimiter, requireFirebaseAuth, async (req, res) => 
     source,
     modelVersion: "speedo-ai-dispatcher-v1",
   });
+});
+
+// Ride codes are never included in ride documents or available to the rider.
+const rideCodeLimiter = rateLimit({ windowMs: 60 * 1000, limit: 20, standardHeaders: "draft-7", legacyHeaders: false });
+app.post("/api/rides/:id/code", rideCodeLimiter, requireFirebaseAuth, async (req, res, next) => {
+  try {
+    res.set("Cache-Control", "no-store");
+    const result = await rideSecurity.issueCode(getAdminServices().firestore, req.user.uid, req.params.id);
+    return res.status(result.error ? result.status : 200).json(result);
+  } catch (error) { return next(error); }
+});
+app.post("/api/rides/:id/verify-code", rideCodeLimiter, requireFirebaseAuth, async (req, res, next) => {
+  if (typeof req.body?.code !== "string" || !/^\d{6}$/.test(req.body.code)) return res.status(400).json({ error: "Enter a six-digit code." });
+  try {
+    res.set("Cache-Control", "no-store");
+    const result = await rideSecurity.verifyCode(getAdminServices().firestore, FieldValue, req.user.uid, req.params.id, req.body.code);
+    return res.status(result.error ? result.status : 200).json(result);
+  } catch (error) { return next(error); }
+});
+
+app.post("/api/rides/:id/share", rideCodeLimiter, requireFirebaseAuth, async (req, res, next) => {
+  try {
+    res.set("Cache-Control", "no-store");
+    const result = await liveShare.createShare(getAdminServices().firestore, req.user.uid, req.params.id);
+    return result ? res.json(result) : res.status(403).json({ error: "Sharing is only available to the passenger during a ride." });
+  } catch (error) { return next(error); }
+});
+app.post("/api/rides/:id/location", apiLimiter, requireFirebaseAuth, async (req, res, next) => {
+  try {
+    res.set("Cache-Control", "no-store");
+    const ok = await liveShare.updateShare(getAdminServices().firestore, req.user.uid, req.params.id, req.body);
+    return ok ? res.json({ ok: true }) : res.status(400).json({ error: "Location sharing is unavailable or expired." });
+  } catch (error) { return next(error); }
+});
+app.delete("/api/rides/:id/share", rideCodeLimiter, requireFirebaseAuth, async (req, res, next) => {
+  try { await liveShare.stopShare(getAdminServices().firestore, req.user.uid, req.params.id); return res.status(204).end(); }
+  catch (error) { return next(error); }
+});
+// The secret is sent in the POST body, never in a URL or server logs.
+app.post("/api/share/view", apiLimiter, async (req, res, next) => {
+  try {
+    res.set("Cache-Control", "no-store");
+    const result = await liveShare.viewShare(getAdminServices().firestore, req.body?.token);
+    return result ? res.json(result) : res.status(404).json({ error: "This share is unavailable or expired." });
+  } catch (error) { return next(error); }
 });
 
 app.post("/api/ai/safety", aiLimiter, (req, res) => {

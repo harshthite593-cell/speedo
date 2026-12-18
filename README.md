@@ -111,3 +111,7 @@ Full details are in [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) and [docs/SECURITY.
 ## License
 
 ISC
+
+### Ride safety and demo
+
+Run `npm ci && npm run demo` to start the web app and API locally. The AI dispatcher has sample data without credentials; real booking, in-app ride codes, reports, and location sharing require configured Firebase and an authenticated passenger/rider. See [ride safety and deployment requirements](docs/RIDE_SAFETY.md), including TTL configuration and same-origin API proxying. Ride codes are shown in the passenger app (not sent by SMS). Live-location sharing is opt-in. Payments and rider payouts are not implemented.

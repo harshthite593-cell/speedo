@@ -1,5 +1,6 @@
-import { useEffect, useState } from "react";
-import { onSnapshot } from "firebase/firestore";
+import { useEffect, useRef, useState } from "react";
+import { addDoc, collection, limit, onSnapshot, orderBy, query, serverTimestamp, where } from "firebase/firestore";
+import { db } from "./Firebase";
 import { useToast } from "./ToastContext";
 import { useLanguage } from "./LanguageContext";
 import { createT } from "./i18n";
@@ -11,11 +12,11 @@ import { isValidRating } from "./utils/validation";
 import {
   activeRideRequestQuery,
   createRideRequest,
-  endRide,
+  getRideCode,
   searchRoutes,
-  startRide,
   submitRideRating,
 } from "./services/rides";
+import LiveRideShare from "./components/LiveRideShare";
 import "./passenger.css";
 
 export default function PassengerPage() {
@@ -31,12 +32,16 @@ export default function PassengerPage() {
   const [desiredTime, setDesiredTime] = useState("");
   const [routes, setRoutes] = useState([]);
   const [activeRequest, setActiveRequest] = useState(null);
+  const activeRequestRef = useRef(null);
   const [vehicleConfirmed, setVehicleConfirmed] = useState(false);
   const [showRating, setShowRating] = useState(false);
   const [rating, setRating] = useState(5);
   const [ratingRequestId, setRatingRequestId] = useState("");
   const [ratingRiderName, setRatingRiderName] = useState("");
   const [busy, setBusy] = useState(false);
+  const [rideCode, setRideCode] = useState(null);
+  const [reportMessage, setReportMessage] = useState("");
+  const [reportRide, setReportRide] = useState(null);
 
   useEffect(() => {
     if (!user) return undefined;
@@ -51,6 +56,13 @@ export default function PassengerPage() {
               (toDate(a.createdAt)?.getTime() || 0)
           );
         const next = requests[0] || null;
+        const previous = activeRequestRef.current;
+        if (previous?.status === "in_progress" && !next) {
+          setRatingRequestId(previous.id);
+          setRatingRiderName(previous.riderName || t("common_rider"));
+          setShowRating(true);
+        }
+        activeRequestRef.current = next;
         setActiveRequest(next);
         if (!next) setVehicleConfirmed(false);
       },
@@ -58,6 +70,14 @@ export default function PassengerPage() {
     );
     return () => unsubscribe();
   }, [user, showToast, t]);
+
+  useEffect(() => {
+    if (!user) return undefined;
+    return onSnapshot(query(collection(db, "rideRequests"), where("passengerId", "==", user.uid), where("status", "==", "completed"), orderBy("endedAt", "desc"), limit(1)), (snapshot) => {
+      const completed = snapshot.docs.map((item) => ({ id: item.id, ...item.data() })).sort((a, b) => (toDate(b.endedAt)?.getTime() || 0) - (toDate(a.endedAt)?.getTime() || 0));
+      setReportRide(completed[0] || null);
+    }, () => {});
+  }, [user]);
 
   const handleSearch = async () => {
     if (!startArea || !endArea || !desiredTime) {
@@ -111,43 +131,24 @@ export default function PassengerPage() {
     }
   };
 
-  const handleStartRide = async () => {
-    if (!vehicleConfirmed) {
-      showToast(t("passenger_toast_vehicle_confirm"), "error");
-      return;
-    }
-    if (!activeRequest || activeRequest.status !== "accepted") return;
+  const handleGetCode = async () => {
+    if (!activeRequest || !vehicleConfirmed) return;
     setBusy(true);
-    try {
-      await startRide(activeRequest.id);
-      showToast(t("passenger_toast_start_ride"), "success");
-    } catch {
-      showToast(t("passenger_toast_action_error"), "error");
-    } finally {
-      setBusy(false);
-    }
+    try { setRideCode(await getRideCode(activeRequest.id, getIdToken)); }
+    catch (error) { showToast(error.message || t("ride_code_error"), "error"); }
+    finally { setBusy(false); }
   };
 
-  const handleEndRide = async () => {
-    if (!vehicleConfirmed) {
-      showToast(t("passenger_toast_vehicle_confirm"), "error");
-      return;
-    }
-    if (!activeRequest || activeRequest.status !== "in_progress") {
-      showToast(t("passenger_toast_end_ride"), "error");
-      return;
-    }
+  const handleReport = async () => {
+    const ride = activeRequest || reportRide;
+    if (!ride || !reportMessage.trim()) return;
     setBusy(true);
     try {
-      await endRide(activeRequest.id);
-      setRatingRequestId(activeRequest.id);
-      setRatingRiderName(activeRequest.riderName || t("common_rider"));
-      setShowRating(true);
-    } catch {
-      showToast(t("passenger_toast_action_error"), "error");
-    } finally {
-      setBusy(false);
-    }
+      await addDoc(collection(db, "riderReports"), { rideId: ride.id, passengerId: user.uid, riderId: ride.riderId, message: reportMessage.trim(), createdAt: serverTimestamp() });
+      setReportMessage("");
+      showToast(t("ride_report_sent"), "success");
+    } catch { showToast(t("ride_report_error"), "error"); }
+    finally { setBusy(false); }
   };
 
   const handleEmergency = () => {
@@ -176,6 +177,8 @@ export default function PassengerPage() {
       setBusy(false);
     }
   };
+
+  useEffect(() => { setRideCode(null); }, [activeRequest?.id, activeRequest?.status]);
 
   const rideInProgress = activeRequest?.status === "in_progress";
   const charge = Number(activeRequest?.charge || 0);
@@ -220,19 +223,26 @@ export default function PassengerPage() {
 
             {vehicleConfirmed && (
               <div className="status-actions">
-                <button onClick={handleStartRide} disabled={rideInProgress || busy} className="btn-secondary">
-                  {rideInProgress ? t("passenger_ride_in_progress") : t("passenger_start_ride")}
-                </button>
-                <button onClick={handleEndRide} disabled={!rideInProgress || busy} className="btn-secondary">
-                  {t("passenger_end_ride")}
+                <button onClick={handleGetCode} disabled={busy} className="btn-secondary">
+                  {t(rideInProgress ? "ride_show_end_code" : "ride_show_start_code")}
                 </button>
                 <button onClick={handleEmergency} className="btn-danger">
                   {t("passenger_emergency")}
                 </button>
               </div>
             )}
+            {rideInProgress && <LiveRideShare rideId={activeRequest.id} />}
+            {rideCode && <div className="ride-code-display" role="status"><strong>{rideCode.code}</strong><p>{t("ride_code_instruction")}</p></div>}
           </div>
         )}
+
+        {(activeRequest || reportRide) && <section className="passenger-form-card ride-report">
+          <h2>{t("ride_report_title")}</h2>
+          <p>{t("ride_report_note")}</p>
+          <label htmlFor="ride-report">{t("ride_report_details")}</label>
+          <textarea id="ride-report" maxLength={2000} value={reportMessage} onChange={(event) => setReportMessage(event.target.value)} />
+          <button className="btn-secondary" disabled={busy || !reportMessage.trim()} onClick={handleReport}>{t("ride_report_send")}</button>
+        </section>}
 
         {activeRequest?.status === "pending" && (
           <div className="status-banner status-banner--pending">

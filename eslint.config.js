@@ -77,6 +77,7 @@ export default defineConfig([
       "src/i18nSupplemental.js",
       "src/i18nUi.js",
       "src/i18nAi.js",
+      "src/i18nRideSafety.js",
       "src/contexts/BookingCelebrationContext.jsx",
       "src/services/*.js",
       "src/utils/*.js",
