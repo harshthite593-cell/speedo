@@ -1,5 +1,6 @@
 import { useLocation } from "react-router-dom";
 import Nav from "./Nav";
+import CommuterBackground from "./components/CommuterBackground";
 import RideSharePage from "./RideSharePage";
 import SpeedoBot from "./SpeedoBot";
 import RetellWidget from "./components/RetellWidget";
@@ -9,15 +10,17 @@ import VoiceRideAssistant from "./components/VoiceRideAssistant";
 
 export default function App() {
   const location = useLocation();
-  if (location.pathname === "/ride-share") return <RideSharePage />;
   return (
     <>
+      <CommuterBackground />
+      {location.pathname === "/ride-share" ? <RideSharePage /> : <>
       <Nav />
       <MobileQuickNav />
       <BackToTop />
       <VoiceRideAssistant />
       <SpeedoBot />
       {location.pathname !== "/passengerpage" && <RetellWidget />}
+      </>}
     </>
   );
 }
