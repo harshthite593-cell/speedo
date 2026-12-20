@@ -3,9 +3,9 @@
 .commuter-background { position: fixed; inset: 0; z-index: -1; overflow: hidden; pointer-events: none; background: linear-gradient(180deg, #cfe4f7, #f6f1e7); }
 .commuter-background__scene, .commuter-background__veil { position: absolute; inset: 0; }
 .commuter-background__scene canvas { display: block; width: 100%; height: 100%; pointer-events: none; }
-.commuter-background__veil { background: rgba(248, 250, 252, .4); }
+.commuter-background__veil { background: rgba(248, 250, 252, .72); }
 html[data-theme="dark"] .commuter-background { background: #101c2c; }
-html[data-theme="dark"] .commuter-background__veil { background: rgba(2, 6, 23, .8); }
+html[data-theme="dark"] .commuter-background__veil { background: rgba(2, 6, 23, .84); }
 /* Keep cards, dialogs, forms and maps opaque for contrast; remove only page-level backdrops. */
 body .home-page,
 body .rider-page,
@@ -19,3 +19,120 @@ body .em-body { background: transparent; }
 .hero-motion-space { flex: 1 1 300px; min-height: 390px; pointer-events: none; }
 @media (max-width: 768px) { .hero-motion-space { display: none; } }
 @media (prefers-reduced-motion: reduce) { .commuter-background__scene { display: none; } }
+
+/* Readability over the moving scene: surfaces and text change together by theme.
+   These tokens also cover the light/dark variable names used by older pages. */
+html:root {
+  --ui-surface: #ffffff;
+  --ui-surface-solid: #ffffff;
+  --ui-text: #0f172a;
+  --ui-muted: #334155;
+  --muted-text: #334155;
+  --text-muted: #334155;
+  --text-soft: #334155;
+  --font-color: #0f172a;
+  --heading-color: #0f172a;
+  --muted-color: #334155;
+  --input-bg: #ffffff;
+  --input-focus-bg: #eff6ff;
+}
+html[data-theme="dark"]:root {
+  --ui-surface: #0f172a;
+  --ui-surface-solid: #0f172a;
+  --ui-text: #f8fafc;
+  --ui-muted: #cbd5e1;
+  --muted-text: #cbd5e1;
+  --text-muted: #cbd5e1;
+  --text-soft: #cbd5e1;
+  --font-color: #f8fafc;
+  --heading-color: #f8fafc;
+  --muted-color: #cbd5e1;
+  --input-bg: #17243a;
+  --input-focus-bg: #17243a;
+}
+
+/* The vehicles remain visible around content while text sits on a steady surface. */
+body .hero-left {
+  padding: clamp(1.25rem, 3vw, 2rem);
+  border: 1px solid var(--ui-border);
+  border-radius: var(--ui-radius-md);
+  background: var(--ui-surface);
+  box-shadow: var(--ui-shadow-sm);
+  color: var(--ui-text);
+}
+body .hero-subtitle { color: var(--ui-muted); }
+
+/* Auth pages used fixed light text colors and fixed widths; keep them usable in both themes. */
+body :is(.login-page, .signup-page) { width: 100%; }
+body :is(.login-card, .signup-card) { color: var(--ui-text); }
+body :is(.login-card, .signup-card) :is(.login-title, .signup-title, .login-label, .signup-label) { color: var(--ui-text); }
+body :is(.login-card, .signup-card) :is(.login-subtitle, .signup-subtitle, .login-divider-text, .signup-divider-text) { color: var(--ui-muted); }
+body :is(.login-card, .signup-card) :is(.login-input, .signup-input) { background: var(--input-bg); color: var(--ui-text); }
+body :is(.login-card, .signup-card) :is(.login-input, .signup-input):focus { background: var(--input-focus-bg); color: var(--ui-text); }
+body :is(.login-btn-primary, .signup-btn-primary) { background: #1d4ed8; color: #ffffff; }
+body :is(.login-btn-primary, .signup-btn-primary):is(:hover, :active) { background: #1e40af; color: #ffffff; }
+body :is(.login-btn-google, .signup-btn-google) { background: var(--ui-surface-solid); color: var(--ui-text); border-color: var(--ui-muted); }
+body :is(.login-btn-google, .signup-btn-google):hover { background: var(--input-focus-bg); color: var(--ui-text); }
+
+/* Some legacy screens intentionally use a dark card, regardless of the page theme. */
+body .profile-card { background: #0f172a; color: #f8fafc; }
+body .profile-loading { color: #cbd5e1; }
+body .em-panel { color: #0f172a; max-width: calc(100% - 2rem); }
+body .em-status-box:not(.em-status-active) { color: #0f172a; }
+body .em-footer { color: #475569; }
+
+/* Keep focused controls dark in dark mode instead of pairing white text with a pale field. */
+html[data-theme="dark"] body :is(.field-input, .traffic-input, .traffic-textarea, .contactInput, .contactSelect, .contactTextarea, .rating-select):focus {
+  background: var(--input-focus-bg);
+  color: var(--ui-text);
+}
+
+/* Status colors are paired with their own surfaces, including in dark mode. */
+body .status-banner {
+  margin: 1rem 0;
+  padding: 1rem;
+  border: 1px solid var(--ui-border);
+  border-radius: var(--ui-radius-md);
+  background: var(--ui-surface);
+  color: var(--ui-text);
+  box-shadow: var(--ui-shadow-sm);
+}
+body .status-main { font-weight: 700; }
+body .status-sub { color: var(--ui-muted); }
+body .status-actions { display: flex; flex-wrap: wrap; gap: .5rem; }
+body .ride-status { background: var(--ui-surface); color: var(--ui-text); }
+body .ride-status__col--actions { background: var(--input-bg); color: var(--ui-text); }
+body .police-rider-card { color: var(--ui-text); }
+body .police-rider-line { color: var(--ui-muted); }
+body .police-rider-line span { color: var(--ui-text); }
+html[data-theme="dark"] body .route-card__pill--from { background: #1e3a5f; color: #bfdbfe; }
+html[data-theme="dark"] body .route-card__pill--to { background: #14532d; color: #bbf7d0; }
+html[data-theme="dark"] body :is(.route-card__meta-value--charge, .ride-status__value--charge) { color: #86efac; }
+html[data-theme="dark"] body .ride-status__badge--accepted { background: #14532d; color: #bbf7d0; }
+html[data-theme="dark"] body .ai-source--sim { background: #422b0a; color: #fde68a; }
+html[data-theme="dark"] body .ai-error { color: #fca5a5; }
+html[data-theme="dark"] body .ai-kpi-card--alert strong { color: #fca5a5; }
+html[data-theme="dark"] body .slot-card--occupied { background: #450a0a; color: #fecaca; }
+html[data-theme="dark"] body .slot-card--vacant { background: #14532d; color: #bbf7d0; }
+
+/* Parking dashboard content previously inherited pale text on the light background. */
+body .dashboard-page { color: var(--ui-text); }
+body :is(.dashboard-subtitle, .dashboard-coords, .dashboard-stat-label, .dashboard-empty) { color: var(--ui-muted); }
+body :is(.dashboard-stats-grid, .dashboard-slots-grid) { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 170px), 1fr)); gap: 1rem; margin: 1rem 0; }
+body :is(.dashboard-stat-card, .dashboard-slot) { padding: 1rem; border: 1px solid var(--ui-border); border-radius: 1rem; background: var(--ui-surface); color: var(--ui-text); box-shadow: var(--ui-shadow-sm); }
+body .dashboard-stat-label { margin: 0; }
+body .dashboard-stat-value { margin: .35rem 0 0; font-size: 1.7rem; font-weight: 700; }
+body .dashboard-slot { display: flex; justify-content: space-between; gap: .5rem; }
+body .dashboard-admin-link { color: var(--ui-text); background: var(--ui-surface); border: 1px solid var(--ui-border); border-radius: .75rem; padding: .65rem .85rem; }
+
+/* Explicit foreground/background pairs for branded and safety areas. */
+body :is(.hero-btn-primary, .roles-btn:not(.safety-strip-btn), .status-page-link, .traffic-btn-primary),
+body .rider-page .btn-primary { background: #1d4ed8; color: #ffffff; }
+body :is(.hero-btn-primary, .roles-btn:not(.safety-strip-btn), .status-page-link, .traffic-btn-primary):is(:hover, :active),
+body .rider-page .btn-primary:is(:hover, :active) { background: #1e40af; color: #ffffff; }
+body .safety-strip-card { background: #0f172a; color: #f8fafc; }
+body .safety-strip-btn { background: #b91c1c; color: #ffffff; }
+body .speedo-info__hero { background: linear-gradient(135deg, #1e3a8a, #075985); color: #ffffff; }
+html[data-theme="dark"] body .ai-button--primary { background: linear-gradient(135deg, #1d4ed8, #6d28d9); color: #ffffff; }
+html[data-theme="dark"] body .contactSuccess { color: #86efac; }
+html[data-theme="dark"] body .contactError { color: #fca5a5; }
