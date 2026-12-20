@@ -29,6 +29,7 @@ export default defineConfig({
       output: {
         manualChunks(id) {
           if (!id.includes("node_modules")) return undefined;
+          if (id.includes("/three/")) return "three";
           if (id.includes("firebase") || id.includes("@firebase")) return "firebase";
           if (id.includes("leaflet") || id.includes("react-leaflet")) return "maps";
           if (id.includes("chart.js")) return "charts";

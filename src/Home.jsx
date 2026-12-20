@@ -134,18 +134,7 @@ export default function Home() {
           </NavLink>
         </div>
 
-        <div className="hero-right">
-          <div className="hero-phone">
-            <div className="hero-phone-notch" />
-            <div className="hero-phone-map">
-              <div className="hero-route-line" />
-              <div className="hero-car-icon">🚗</div>
-              <div className="hero-marker hero-marker-red" />
-              <div className="hero-marker hero-marker-orange" />
-              <div className="hero-alert-banner">{t("hero_alert")}</div>
-            </div>
-          </div>
-        </div>
+        <div className="hero-motion-space" aria-hidden="true" />
       </section>
 
       <section id="helps-city" className="helps-section">

@@ -119,3 +119,5 @@ Run `npm ci && npm run demo` to start the web app and API locally. The AI dispat
 ### Ride progress and installability
 
 The passenger page includes an open-page ride timeline and optional browser notifications. The dispatcher offers a historical trip-duration estimate only when enough completed trips exist; it is not a live pickup ETA. Speedo can be installed in supporting browsers, but the offline screen is only a fallback—not offline booking or location tracking. See [progress and trust deployment notes](docs/PROGRESS_FEATURES.md), including the required audit of existing rider profiles. SMS and payments remain unimplemented.
+
+Speedo includes a decorative, local 3D commuter background across the app. The vehicles move at 0.4× and react to pointer movement, button clicks and scrolling without blocking the interface. The background never uses real ride or location data, stops when the tab is hidden, and is disabled for reduced-motion preferences; if WebGL is unavailable, the site keeps a static CSS background.

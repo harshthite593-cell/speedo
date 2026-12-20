@@ -7,6 +7,7 @@ import "./index.css";
 import "./App.css";
 import App from "./App";
 import "./ui-enhancements.css";
+import "./commuterBackground.css";
 import { ToastProvider } from "./ToastContext";
 import { LanguageProvider } from "./LanguageContext";
 import { ThemeProvider } from "./ThemeContext";
