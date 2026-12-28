@@ -262,6 +262,40 @@ function validateAiCommand(value) {
   };
 }
 
+const CROWD_KINDS = ["jam", "construction", "event", "hazard", "other"];
+const CROWD_SEVERITY_WEIGHTS = { low: 1, medium: 1.5, high: 2 };
+const CROWD_PENDING_WEIGHT = 0.5;
+const CROWD_SIGNAL_CAP = 4;
+
+function activeCrowdFor(crowdReports, hotspot, now) {
+  return (crowdReports || []).filter((report) => {
+    if (report.place !== hotspot) return false;
+    if (report.status !== "verified" && report.status !== "pending") return false;
+    const expiresAt = toDate(report.expiresAt);
+    return !expiresAt || expiresAt > now;
+  });
+}
+
+// Verified community reports count fully; pending ones count at half weight
+// until police review. The total is capped so one hotspot cannot flood the model.
+function crowdSignalFor(crowdReports, hotspot, now) {
+  const active = activeCrowdFor(crowdReports, hotspot, now);
+  let verifiedCount = 0;
+  let pendingCount = 0;
+  let signal = 0;
+  for (const report of active) {
+    const severityWeight = CROWD_SEVERITY_WEIGHTS[report.severity] || 1;
+    if (report.status === "verified") {
+      verifiedCount += 1;
+      signal += severityWeight;
+    } else {
+      pendingCount += 1;
+      signal += severityWeight * CROWD_PENDING_WEIGHT;
+    }
+  }
+  return { signal: Math.min(CROWD_SIGNAL_CAP, signal), verifiedCount, pendingCount };
+}
+
 function activeTrafficFor(updates, hotspot, now) {
   return (updates || []).filter((update) => {
     const expiresAt = toDate(update.expiresAt);
@@ -274,6 +308,7 @@ function computeDemandForecast({
   routes = [],
   rideRequests = [],
   trafficUpdates = [],
+  crowdReports = [],
   parkingRecords = [],
   now = new Date(),
   hotspots = TRAFFIC_HOTSPOTS,
@@ -324,6 +359,7 @@ function computeDemandForecast({
         .reduce((sum, route) => sum + Number(route.seatsAvailable || 0), 0);
 
       const activeTraffic = activeTrafficFor(trafficUpdates, hotspot, now).length;
+      const crowd = crowdSignalFor(crowdReports, hotspot, now);
       const parking = (parkingRecords || []).find(
         (record) =>
           record.place === hotspot ||
@@ -340,7 +376,7 @@ function computeDemandForecast({
           : 0;
 
       const demandScore = Math.round(
-        baseline + recent * 1.5 + activeTraffic * 1.2 + parkingPressure * 2 + rushBoost
+        baseline + recent * 1.5 + activeTraffic * 1.2 + parkingPressure * 2 + rushBoost + crowd.signal
       );
       const gap = Math.max(0, demandScore - supplyScore);
       const confidence = Math.min(
@@ -351,6 +387,8 @@ function computeDemandForecast({
       const reasons = [];
       if (rushBoost) reasons.push("Evening or morning peak-hour pattern");
       if (activeTraffic) reasons.push(`${activeTraffic} active traffic alert(s) near ${hotspot}`);
+      if (crowd.verifiedCount) reasons.push(`${crowd.verifiedCount} verified community report(s) near ${hotspot}`);
+      if (crowd.pendingCount) reasons.push(`${crowd.pendingCount} unverified community report(s) (down-weighted until police review)`);
       if (parkingPressure > 0.6) reasons.push("Parking pressure is high nearby");
       if (recent) reasons.push(`${recent} recent ride request(s) in this window`);
       if (!reasons.length) reasons.push("Baseline demand from historical patterns");
@@ -358,6 +396,8 @@ function computeDemandForecast({
       let recommendedAction = "Monitor this hotspot";
       if (gap >= 4) {
         recommendedAction = `Nudge verified riders to publish routes for ${hotspot}`;
+      } else if (crowd.verifiedCount >= 2 && activeTraffic === 0) {
+        recommendedAction = "Cross-check community reports and publish a verified alert if confirmed";
       } else if (activeTraffic >= 2) {
         recommendedAction = "Suggest a diversion and publish a multilingual alert";
       } else if (parkingPressure > 0.7) {
@@ -449,6 +489,29 @@ function rankRoutes({
     .sort((a, b) => b.aiScore - a.aiScore);
 }
 
+function summarizeCrowdReports(reports = [], now = new Date()) {
+  const active = (reports || []).filter((report) => {
+    if (report.status !== "verified" && report.status !== "pending") return false;
+    const expiresAt = toDate(report.expiresAt);
+    return !expiresAt || expiresAt > now;
+  });
+  const verifiedCount = active.filter((report) => report.status === "verified").length;
+  const pendingCount = active.length - verifiedCount;
+  const kindCounts = new Map();
+  for (const report of active) {
+    const kind = CROWD_KINDS.includes(report.kind) ? report.kind : "other";
+    kindCounts.set(kind, (kindCounts.get(kind) || 0) + 1);
+  }
+  const topKinds = [...kindCounts.entries()]
+    .sort((a, b) => b[1] - a[1])
+    .slice(0, 3)
+    .map(([kind, count]) => ({ kind, count }));
+  const digest = active.length
+    ? `${verifiedCount} verified and ${pendingCount} unverified community report(s) active. Most common: ${topKinds[0]?.kind || "other"}.`
+    : "No active community reports right now.";
+  return { activeCount: active.length, verifiedCount, pendingCount, topKinds, digest };
+}
+
 function summarizeTraffic(updates = [], now = new Date()) {
   const active = (updates || []).filter((update) => {
     const expiresAt = toDate(update.expiresAt);
@@ -500,6 +563,7 @@ function buildSimulationData(scenario = "normal", now = new Date(), hotspots = T
   const routes = [];
   const rideRequests = [];
   const trafficUpdates = [];
+  const crowdReports = [];
   const parkingRecords = [];
   const riderProfiles = [];
 
@@ -559,6 +623,39 @@ function buildSimulationData(scenario = "normal", now = new Date(), hotspots = T
       });
     }
 
+    // Community signals: verified reports in both scenarios, one pending
+    // during rush so the down-weighting path is visible in demos.
+    if (!rush && index < 2) {
+      crowdReports.push({
+        id: `sim-crowd-${index}`,
+        place: hotspot,
+        kind: "jam",
+        severity: index === 0 ? "medium" : "low",
+        note: "",
+        durationMinutes: 45,
+        status: "verified",
+        createdBy: `sim-reporter-${index}`,
+        createdAt: now,
+        updatedAt: now,
+        expiresAt: new Date(now.getTime() + 45 * 60 * 1000),
+      });
+    }
+    if (rush && index < 4) {
+      crowdReports.push({
+        id: `sim-crowd-${index}`,
+        place: hotspot,
+        kind: "jam",
+        severity: "high",
+        note: "",
+        durationMinutes: 60,
+        status: index === 3 ? "pending" : "verified",
+        createdBy: `sim-reporter-${index}`,
+        createdAt: now,
+        updatedAt: now,
+        expiresAt: new Date(now.getTime() + 60 * 60 * 1000),
+      });
+    }
+
     parkingRecords.push({
       place: hotspot,
       totalSlots: 20,
@@ -567,7 +664,7 @@ function buildSimulationData(scenario = "normal", now = new Date(), hotspots = T
     });
   });
 
-  return { routes, rideRequests, trafficUpdates, parkingRecords, riderProfiles, scenario };
+  return { routes, rideRequests, trafficUpdates, crowdReports, parkingRecords, riderProfiles, scenario };
 }
 
 function buildDemandResponse(raw = {}, options = {}) {
@@ -585,6 +682,7 @@ function buildDemandResponse(raw = {}, options = {}) {
     bucketMinutes,
   });
   const trafficSummary = summarizeTraffic(raw.trafficUpdates || [], now);
+  const crowdSummary = summarizeCrowdReports(raw.crowdReports || [], now);
   const parkingForecast = forecastParking(raw.parkingRecords || [], now);
   const routeCatalog = rankRoutes({
     routes: raw.routes || [],
@@ -605,11 +703,12 @@ function buildDemandResponse(raw = {}, options = {}) {
     generatedAt: now.toISOString(),
     source,
     scenario: options.scenario || null,
-    modelVersion: "speedo-ai-dispatcher-v1",
+    modelVersion: "speedo-ai-dispatcher-v2",
     hotspots,
     buckets,
     insights,
     trafficSummary,
+    crowdSummary,
     parkingForecast,
     routeCatalog,
     kpis,
@@ -632,6 +731,7 @@ module.exports = {
   computeDemandForecast,
   rankRoutes,
   summarizeTraffic,
+  summarizeCrowdReports,
   forecastParking,
   buildSimulationData,
   buildDemandResponse,

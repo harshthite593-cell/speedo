@@ -318,6 +318,14 @@ export default function AIDispatcherPage() {
               </section>
 
               <section className="ai-panel">
+                <h2 className="ai-panel-title">{t("ai_crowd_title")}</h2>
+                <p className="ai-copilot-digest">{data.crowdSummary?.digest}</p>
+                <p className="ai-copilot-line"><b>{t("ai_crowd_verified")}:</b> {data.crowdSummary?.verifiedCount || 0}</p>
+                <p className="ai-copilot-line"><b>{t("ai_crowd_pending")}:</b> {data.crowdSummary?.pendingCount || 0}</p>
+                <p className="ai-copilot-line"><b>{t("ai_crowd_kinds")}:</b> {data.crowdSummary?.topKinds?.map((item) => `${item.kind} (${item.count})`).join(", ") || "—"}</p>
+              </section>
+
+              <section className="ai-panel">
                 <h2 className="ai-panel-title">{t("ai_parking_title")}</h2>
                 <div className="ai-table-wrapper">
                   <table className="ai-table">

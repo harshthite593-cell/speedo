@@ -24,6 +24,8 @@ export default function SpeedoStatsTraffic() {
   const [topHotspots, setTopHotspots] = useState([]);
   const [totalRides, setTotalRides] = useState(0);
   const [totalUsers, setTotalUsers] = useState(0);
+  const [completedRides, setCompletedRides] = useState(0);
+  const [verifiedReports, setVerifiedReports] = useState(0);
   const [carbonSavedKg, setCarbonSavedKg] = useState(0);
   const [fuelSavedL, setFuelSavedL] = useState(0);
   const { language } = useLanguage();
@@ -74,6 +76,34 @@ export default function SpeedoStatsTraffic() {
       cancelled = true;
     };
   }, [showToast, t]);
+
+  // Completed rides and verified community reports. Silent failure keeps the
+  // existing cards working for signed-out visitors on read-restricted data.
+  useEffect(() => {
+    let cancelled = false;
+    const loadExtra = async () => {
+      try {
+        const completed = await getCountFromServer(
+          query(collection(db, "rideRequests"), where("status", "==", "completed"))
+        );
+        if (!cancelled) setCompletedRides(completed.data().count);
+      } catch {
+        /* stays 0 */
+      }
+      try {
+        const verified = await getCountFromServer(
+          query(collection(db, "crowdReports"), where("status", "==", "verified"))
+        );
+        if (!cancelled) setVerifiedReports(verified.data().count);
+      } catch {
+        /* stays 0 */
+      }
+    };
+    loadExtra();
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   useEffect(() => {
     let cancelled = false;
@@ -191,6 +221,14 @@ export default function SpeedoStatsTraffic() {
           <div className="impact-stat-card">
             <span className="impact-label">{t("stats_rides")}</span>
             <span className="impact-value">{totalRides}</span>
+          </div>
+          <div className="impact-stat-card">
+            <span className="impact-label">{t("stats_completed_rides")}</span>
+            <span className="impact-value">{completedRides}</span>
+          </div>
+          <div className="impact-stat-card">
+            <span className="impact-label">{t("stats_crowd_reports")}</span>
+            <span className="impact-value">{verifiedReports}</span>
           </div>
           <div className="impact-stat-card">
             <span className="impact-label">{t("stats_carbon")}</span>

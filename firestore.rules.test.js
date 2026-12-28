@@ -7,6 +7,7 @@ import {
 import {
   Timestamp,
   collection,
+  deleteDoc,
   doc,
   getDoc,
   getDocs,
@@ -115,6 +116,54 @@ function trafficData(createdBy, overrides = {}) {
     ...overrides,
   };
 }
+
+function crowdData(createdBy, overrides = {}) {
+  return {
+    place: "Saat Rasta",
+    kind: "jam",
+    severity: "medium",
+    note: "Buses diverted near the chowk",
+    durationMinutes: 45,
+    status: "pending",
+    createdBy,
+    createdAt: serverTimestamp(),
+    updatedAt: serverTimestamp(),
+    expiresAt: later(),
+    ...overrides,
+  };
+}
+
+function repairServiceData(createdBy, overrides = {}) {
+  return {
+    name: "Sai Auto Works",
+    phone: "9876543210",
+    place: "Saat Rasta",
+    services: ["repair", "towing"],
+    note: "Open till 10 PM",
+    isLive: true,
+    createdBy,
+    createdAt: serverTimestamp(),
+    updatedAt: serverTimestamp(),
+    ...overrides,
+  };
+}
+
+function repairRequestData(userUid, overrides = {}) {
+  return {
+    serviceId: "service1",
+    serviceName: "Sai Auto Works",
+    place: "Saat Rasta",
+    issue: "flat_tyre",
+    vehicleType: "bike",
+    note: "Near the bridge",
+    status: "open",
+    userUid,
+    createdAt: serverTimestamp(),
+    updatedAt: serverTimestamp(),
+    ...overrides,
+  };
+}
+
 
 function slotData(parkingId, slotNumber, overrides = {}) {
   return {
@@ -491,6 +540,201 @@ describe("Firestore authority rules", () => {
   });
 });
 
+describe("Firestore crowd report rules", () => {
+  it("lets signed-in users create pending reports and rejects invalid or forged ones", async () => {
+    const alice = env.authenticatedContext("alice");
+    const anon = env.unauthenticatedContext();
+
+    await assertSucceeds(
+      setDoc(doc(alice.firestore(), "crowdReports/report1"), crowdData("alice"))
+    );
+    await assertFails(
+      setDoc(doc(anon.firestore(), "crowdReports/report2"), crowdData("anon"))
+    );
+    await assertFails(
+      setDoc(doc(alice.firestore(), "crowdReports/report3"), crowdData("bob"))
+    );
+    await assertFails(
+      setDoc(doc(alice.firestore(), "crowdReports/report4"), crowdData("alice", { kind: "flood" }))
+    );
+    await assertFails(
+      setDoc(doc(alice.firestore(), "crowdReports/report5"), crowdData("alice", { status: "verified" }))
+    );
+    await assertFails(
+      setDoc(doc(alice.firestore(), "crowdReports/report6"), crowdData("alice", { durationMinutes: 5 }))
+    );
+    await assertFails(
+      setDoc(doc(alice.firestore(), "crowdReports/report7"), crowdData("alice", { severity: "extreme" }))
+    );
+  });
+
+  it("allows signed-in reads but blocks anonymous reads", async () => {
+    const alice = env.authenticatedContext("alice");
+    const anon = env.unauthenticatedContext();
+
+    await seed(async (firestore) => {
+      await setDoc(doc(firestore, "crowdReports/report1"), {
+        ...crowdData("alice"),
+        createdAt: now(),
+        updatedAt: now(),
+      });
+    });
+    await assertSucceeds(getDocs(collection(alice.firestore(), "crowdReports")));
+    await assertFails(getDocs(collection(anon.firestore(), "crowdReports")));
+  });
+
+  it("only police or admins can verify or reject pending reports", async () => {
+    const alice = env.authenticatedContext("alice");
+    const bob = env.authenticatedContext("bob");
+    const officer = env.authenticatedContext("officer", { police: true });
+
+    await setDoc(doc(alice.firestore(), "crowdReports/report1"), crowdData("alice"));
+    await setDoc(doc(alice.firestore(), "crowdReports/report2"), crowdData("alice"));
+
+    await assertSucceeds(
+      updateDoc(doc(officer.firestore(), "crowdReports/report1"), {
+        status: "verified",
+        verifiedAt: serverTimestamp(),
+        verifiedBy: "officer",
+        updatedAt: serverTimestamp(),
+      })
+    );
+    // A reviewed report is no longer pending, so a second review must fail.
+    await assertFails(
+      updateDoc(doc(officer.firestore(), "crowdReports/report1"), {
+        status: "rejected",
+        verifiedAt: serverTimestamp(),
+        verifiedBy: "officer",
+        updatedAt: serverTimestamp(),
+      })
+    );
+    await assertFails(
+      updateDoc(doc(alice.firestore(), "crowdReports/report2"), {
+        status: "verified",
+        verifiedAt: serverTimestamp(),
+        verifiedBy: "alice",
+        updatedAt: serverTimestamp(),
+      })
+    );
+    await assertFails(
+      updateDoc(doc(bob.firestore(), "crowdReports/report2"), {
+        status: "verified",
+        verifiedAt: serverTimestamp(),
+        verifiedBy: "bob",
+        updatedAt: serverTimestamp(),
+      })
+    );
+    // Reviews must record who reviewed and when.
+    await assertFails(
+      updateDoc(doc(officer.firestore(), "crowdReports/report2"), {
+        status: "verified",
+        verifiedBy: "officer",
+        updatedAt: serverTimestamp(),
+      })
+    );
+    await assertFails(deleteDoc(doc(officer.firestore(), "crowdReports/report2")));
+    await assertSucceeds(getDoc(doc(alice.firestore(), "crowdReports/report2")));
+  });
+});
+
+describe("Firestore roadside assistance rules", () => {
+  it("lets authorities manage the repair directory and blocks regular users", async () => {
+    const officer = env.authenticatedContext("officer", { police: true });
+    const alice = env.authenticatedContext("alice");
+    const anon = env.unauthenticatedContext();
+
+    await assertSucceeds(
+      setDoc(doc(officer.firestore(), "repairServices/service1"), repairServiceData("officer"))
+    );
+    await assertFails(
+      setDoc(doc(alice.firestore(), "repairServices/service2"), repairServiceData("alice"))
+    );
+    await assertFails(
+      setDoc(doc(anon.firestore(), "repairServices/service3"), repairServiceData("anon"))
+    );
+    await assertFails(
+      setDoc(
+        doc(officer.firestore(), "repairServices/service4"),
+        repairServiceData("officer", { phone: "12345" })
+      )
+    );
+    await assertFails(
+      setDoc(
+        doc(officer.firestore(), "repairServices/service5"),
+        repairServiceData("officer", { services: ["repair", "diving"] })
+      )
+    );
+    await assertFails(
+      setDoc(
+        doc(officer.firestore(), "repairServices/service6"),
+        repairServiceData("officer", { services: [] })
+      )
+    );
+
+    await assertSucceeds(
+      updateDoc(doc(officer.firestore(), "repairServices/service1"), {
+        isLive: false,
+        updatedAt: serverTimestamp(),
+      })
+    );
+    await assertFails(
+      updateDoc(doc(alice.firestore(), "repairServices/service1"), {
+        isLive: true,
+        updatedAt: serverTimestamp(),
+      })
+    );
+    await assertFails(deleteDoc(doc(officer.firestore(), "repairServices/service1")));
+  });
+
+  it("lets users log roadside requests and only track their own", async () => {
+    const alice = env.authenticatedContext("alice");
+    const bob = env.authenticatedContext("bob");
+    const officer = env.authenticatedContext("officer", { police: true });
+    const anon = env.unauthenticatedContext();
+
+    await assertSucceeds(
+      setDoc(doc(alice.firestore(), "repairRequests/request1"), repairRequestData("alice"))
+    );
+    await assertFails(
+      setDoc(doc(anon.firestore(), "repairRequests/request2"), repairRequestData("anon"))
+    );
+    await assertFails(
+      setDoc(doc(alice.firestore(), "repairRequests/request3"), repairRequestData("bob"))
+    );
+    await assertFails(
+      setDoc(
+        doc(alice.firestore(), "repairRequests/request4"),
+        repairRequestData("alice", { issue: "ufo" })
+      )
+    );
+    await assertFails(
+      setDoc(
+        doc(alice.firestore(), "repairRequests/request5"),
+        repairRequestData("alice", { status: "resolved" })
+      )
+    );
+
+    await assertSucceeds(getDoc(doc(alice.firestore(), "repairRequests/request1")));
+    await assertFails(getDoc(doc(bob.firestore(), "repairRequests/request1")));
+    await assertSucceeds(getDoc(doc(officer.firestore(), "repairRequests/request1")));
+
+    await assertSucceeds(
+      updateDoc(doc(alice.firestore(), "repairRequests/request1"), {
+        status: "resolved",
+        updatedAt: serverTimestamp(),
+      })
+    );
+    // Already resolved: a second status change must fail.
+    await assertFails(
+      updateDoc(doc(alice.firestore(), "repairRequests/request1"), {
+        status: "cancelled",
+        updatedAt: serverTimestamp(),
+      })
+    );
+    await assertFails(deleteDoc(doc(alice.firestore(), "repairRequests/request1")));
+  });
+});
+
 describe("Storage rules", () => {
   it("allows only the owner to upload, read, and delete a licence file", async () => {
     const alice = env.authenticatedContext("alice");
@@ -562,7 +806,7 @@ describe("AI dispatcher rules", () => {
         reasons: ["Baseline demand from historical patterns"],
         recommendedAction: "Monitor this hotspot",
         generatedAt: now(),
-        modelVersion: "speedo-ai-dispatcher-v1",
+        modelVersion: "speedo-ai-dispatcher-v2",
       });
     });
 
@@ -586,7 +830,7 @@ describe("AI dispatcher rules", () => {
         intent: "book_ride",
         source: "rules",
         createdAt: now(),
-        modelVersion: "speedo-ai-dispatcher-v1",
+        modelVersion: "speedo-ai-dispatcher-v2",
       });
     });
 

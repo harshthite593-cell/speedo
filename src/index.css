@@ -91,6 +91,10 @@ a {
   background: #dc2626;
 }
 
+.speedo-map-marker--crowd {
+  background: #f59e0b;
+}
+
 .visually-hidden {
   position: absolute;
   width: 1px;

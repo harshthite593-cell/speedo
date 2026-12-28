@@ -8,6 +8,7 @@ The AI Dispatcher turns Speedo's operational data into **predictions, ranked rec
 - **Supply-gap detection** by comparing predicted demand with active route seats.
 - **Explainable route ranking** by fare, rider rating, seat count, traffic risk, time window, and demand alignment.
 - **Multilingual AI command parsing** for English, Hindi, Marathi, and Hinglish.
+- **Crowd report integration**: police-verified community traffic reports feed the forecast; unverified ones count at half weight.
 - **Traffic Police Copilot** summaries and diversion suggestions.
 - **Parking Predictor** occupancy trends.
 - **AI Safety Guardian** keyword detection with human-in-the-loop controls.
@@ -30,7 +31,7 @@ backend/ai/llm.cjs       optional Retell JSON-command adapter
 backend/ai/store.cjs     Firebase Admin SDK reads and aggregate writes
         ↓
 Firestore:
-  routes, rideRequests, trafficUpdates, slots, vehicles, riderProfiles
+  routes, rideRequests, trafficUpdates, crowdReports, slots, vehicles, riderProfiles
   aiInsights, aiCommandAudit
 ```
 
@@ -46,6 +47,7 @@ Returns a cached aggregate snapshot:
 - `routeCatalog`: pre-ranked active routes
 - `trafficSummary`: police digest
 - `parkingForecast`: occupancy predictions
+- `crowdSummary`: active, verified, and pending community report counts with top kinds
 - `kpis`: total demand, supply gap, confidence
 - `source`: `live` or `demo`
 
@@ -85,7 +87,7 @@ Response is a structured command:
   "cancel": false,
   "safetySignal": { "triggered": false },
   "source": "rules",
-  "modelVersion": "speedo-ai-dispatcher-v1"
+  "modelVersion": "speedo-ai-dispatcher-v2"
 }
 ```
 
@@ -109,6 +111,12 @@ Returns a deterministic safety signal for a transcript. It never auto-dispatches
 - active route seats as supply
 
 `rankRoutes` produces an `aiScore` and plain-language `aiReasons` for every route. The model version is recorded in each response.
+
+Community reports (`crowdReports`) add a transparent crowd signal per hotspot:
+verified reports contribute their severity weight (low 1, medium 1.5, high 2),
+pending reports contribute half until police review, and the total is capped at
+4 so a flooded hotspot cannot drown the model. Every influence shows up as a
+plain-language reason on the insight.
 
 This is intentionally explainable and deterministic. It can later be replaced with LightGBM, Prophet, or a time-series service without changing the API contract.
 
@@ -140,8 +148,9 @@ See [DATA_MODEL.md](DATA_MODEL.md) and [SECURITY.md](SECURITY.md).
 6. Open the voice assistant and say a Hinglish booking command.
 7. Confirm with **yes**; show the booking celebration and notification.
 8. Show the Traffic Police Copilot digest and Parking Predictor.
-9. Test the Safety Guardian with an accident phrase.
-10. End on the privacy/fallback slide.
+9. Open the **Community reports copilot** panel and explain the verified vs. pending weighting.
+10. Test the Safety Guardian with an accident phrase.
+11. End on the privacy/fallback slide.
 
 ## Metrics to track
 

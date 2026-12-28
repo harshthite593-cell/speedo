@@ -15,3 +15,11 @@ export const trafficIcon = L.divIcon({
   iconAnchor: [15, 30],
   popupAnchor: [0, -28],
 });
+
+export const crowdIcon = L.divIcon({
+  className: "speedo-map-marker speedo-map-marker--crowd",
+  html: '<span aria-hidden="true">C</span>',
+  iconSize: [30, 30],
+  iconAnchor: [15, 30],
+  popupAnchor: [0, -28],
+});

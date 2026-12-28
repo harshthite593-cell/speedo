@@ -20,6 +20,7 @@ const ParkingPage = lazy(() => import("./ParkingPage"));
 const TrafficRoutesPage = lazy(() => import("./TrafficRoutesPage"));
 const SpeedoInfoPage = lazy(() => import("./SpeedoInfo"));
 const ContactPage = lazy(() => import("./ContactPage"));
+const RoadsidePage = lazy(() => import("./RoadsidePage"));
 const PoliceRiderVerifyPage = lazy(() => import("./PoliceRiderVerifyPage"));
 const UserProfilePage = lazy(() => import("./UserProfilePage"));
 const Dashboard = lazy(() => import("./Dashboard"));
@@ -44,6 +45,7 @@ const primaryLinks = [
   { to: "/speedoinfo", key: "nav_how_it_works" },
   { to: "/trafficroutespage", key: "nav_traffic_map" },
   { to: "/parkingpage", key: "nav_parking" },
+  { to: "/roadside", key: "nav_roadside" },
   { to: "/speedostatstraffic", key: "nav_speedo_stats" },
   { to: "/ai-dispatcher", key: "nav_ai_dispatcher" },
   { to: "/contactpage", key: "nav_contact" },
@@ -299,6 +301,7 @@ export default function Nav() {
           <Routes>
             <Route path="/" element={<Home />} />
             <Route path="/parkingpage" element={<ParkingPage />} />
+            <Route path="/roadside" element={<RoadsidePage />} />
             <Route path="/contactpage" element={<ContactPage />} />
             <Route path="/speedostatstraffic" element={<SpeedoStatsTraffic />} />
             <Route path="/ai-dispatcher" element={<AIDispatcherPage />} />

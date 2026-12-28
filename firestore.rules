@@ -176,6 +176,97 @@ service cloud.firestore {
         isText(data.createdBy, 1, 128);
     }
 
+    function validCrowdReport(data) {
+      return data.keys().hasOnly([
+          'place', 'kind', 'severity', 'note', 'durationMinutes', 'status',
+          'createdBy', 'createdAt', 'updatedAt', 'expiresAt'
+        ]) &&
+        isText(data.place, 1, 160) &&
+        oneOf(data.kind, ['jam', 'construction', 'event', 'hazard', 'other']) &&
+        oneOf(data.severity, ['low', 'medium', 'high']) &&
+        isText(data.note, 0, 200) &&
+        isNumberBetween(data.durationMinutes, 15, 360) &&
+        data.status == 'pending' &&
+        data.createdBy == uid() &&
+        data.createdAt == request.time &&
+        data.updatedAt == request.time &&
+        data.expiresAt is timestamp;
+    }
+
+    function validCrowdReportReview() {
+      return request.resource.data.diff(resource.data).affectedKeys()
+          .hasOnly(['status', 'verifiedAt', 'verifiedBy', 'updatedAt']) &&
+        resource.data.status == 'pending' &&
+        oneOf(request.resource.data.status, ['verified', 'rejected']) &&
+        request.resource.data.verifiedAt == request.time &&
+        request.resource.data.updatedAt == request.time &&
+        isText(request.resource.data.verifiedBy, 1, 128);
+    }
+
+    function validRepairService(data) {
+      return data.keys().hasOnly([
+          'name', 'phone', 'place', 'services', 'note', 'isLive',
+          'createdBy', 'createdAt', 'updatedAt'
+        ]) &&
+        isText(data.name, 1, 120) &&
+        isText(data.phone, 10, 15) &&
+        data.phone.matches('[0-9]{10,15}') &&
+        isText(data.place, 1, 160) &&
+        data.services is list &&
+        data.services.size() >= 1 &&
+        data.services.size() <= 6 &&
+        data.services.hasOnly(['repair', 'towing', 'tyre', 'battery', 'fuel', 'other']) &&
+        isText(data.note, 0, 200) &&
+        data.isLive is bool &&
+        data.createdBy == uid() &&
+        data.createdAt == request.time &&
+        data.updatedAt == request.time;
+    }
+
+    function validRepairServiceUpdate() {
+      return request.resource.data.diff(resource.data).affectedKeys()
+          .hasOnly(['name', 'phone', 'place', 'services', 'note', 'isLive', 'updatedAt']) &&
+        isText(request.resource.data.name, 1, 120) &&
+        isText(request.resource.data.phone, 10, 15) &&
+        request.resource.data.phone.matches('[0-9]{10,15}') &&
+        isText(request.resource.data.place, 1, 160) &&
+        request.resource.data.services is list &&
+        request.resource.data.services.size() >= 1 &&
+        request.resource.data.services.size() <= 6 &&
+        request.resource.data.services.hasOnly(['repair', 'towing', 'tyre', 'battery', 'fuel', 'other']) &&
+        isText(request.resource.data.note, 0, 200) &&
+        request.resource.data.isLive is bool &&
+        request.resource.data.updatedAt == request.time;
+    }
+
+    function validRepairRequest(data) {
+      return data.keys().hasOnly([
+          'serviceId', 'serviceName', 'place', 'issue', 'vehicleType', 'note',
+          'status', 'userUid', 'createdAt', 'updatedAt'
+        ]) &&
+        isText(data.serviceId, 1, 128) &&
+        isText(data.serviceName, 1, 120) &&
+        isText(data.place, 1, 160) &&
+        oneOf(data.issue, [
+          'flat_tyre', 'battery', 'fuel', 'engine', 'brakes', 'accident',
+          'towing', 'other'
+        ]) &&
+        oneOf(data.vehicleType, ['bike', 'car', 'auto', 'other']) &&
+        isText(data.note, 0, 200) &&
+        data.status == 'open' &&
+        data.userUid == uid() &&
+        data.createdAt == request.time &&
+        data.updatedAt == request.time;
+    }
+
+    function validRepairRequestStatusUpdate() {
+      return request.resource.data.diff(resource.data).affectedKeys()
+          .hasOnly(['status', 'updatedAt']) &&
+        resource.data.status == 'open' &&
+        oneOf(request.resource.data.status, ['contacted', 'resolved', 'cancelled']) &&
+        request.resource.data.updatedAt == request.time;
+    }
+
     function validContactReport(data) {
       return data.keys().hasOnly([
           'name', 'email', 'type', 'message', 'language', 'userUid', 'createdAt'
@@ -306,6 +397,37 @@ service cloud.firestore {
       allow read: if true;
       allow create: if (isPolice() || isAdmin()) && validTrafficUpdate(request.resource.data);
       allow update, delete: if false;
+    }
+
+    // Community traffic reports are created by signed-in users as pending and
+    // only police/admins can mark them verified or rejected. The AI backend
+    // reads them with the Admin SDK; verified reports influence forecasts
+    // fully, pending ones at half weight.
+    match /crowdReports/{reportId} {
+      allow read: if signedIn();
+      allow create: if signedIn() && validCrowdReport(request.resource.data);
+      allow update: if (isPolice() || isAdmin()) && validCrowdReportReview();
+      allow delete: if false;
+    }
+
+    // Roadside assistance: authorities curate the city repair/towing
+    // directory; stranded users log requests for their own chosen service.
+    // The directory is public so any stranded driver can find and call help.
+    match /repairServices/{serviceId} {
+      allow read: if true;
+      allow create: if (isPolice() || isAdmin()) && validRepairService(request.resource.data);
+      allow update: if (isPolice() || isAdmin()) && validRepairServiceUpdate();
+      allow delete: if false;
+    }
+
+    match /repairRequests/{requestId} {
+      allow read: if signedIn() &&
+        (resource.data.userUid == uid() || isPolice() || isAdmin());
+      allow create: if signedIn() && validRepairRequest(request.resource.data);
+      allow update: if signedIn() &&
+        resource.data.userUid == uid() &&
+        validRepairRequestStatusUpdate();
+      allow delete: if false;
     }
 
     match /contactReports/{reportId} {

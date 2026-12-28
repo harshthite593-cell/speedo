@@ -137,7 +137,42 @@ describe("AI demand and ranking", () => {
     expect(response.scenario).toBe("rush");
     expect(response.source).toBe("simulation");
     expect(response.trafficSummary.activeCount).toBeGreaterThan(0);
+    expect(response.crowdSummary.activeCount).toBeGreaterThan(0);
     expect(response.insights.some((insight) => insight.gap > 0)).toBe(true);
+  });
+
+  it("boosts demand for verified crowd reports, down-weights pending ones, and explains it", () => {
+    const baseline = ai.buildDemandResponse(rawData(), { now, source: "live" });
+    const expiresSoon = new Date(now.getTime() + 30 * 60 * 1000);
+    const withCrowd = ai.buildDemandResponse(
+      {
+        ...rawData(),
+        crowdReports: [
+          { place: "Shivaji Chowk", kind: "jam", severity: "high", status: "verified", expiresAt: expiresSoon },
+          { place: "Shivaji Chowk", kind: "jam", severity: "high", status: "pending", expiresAt: expiresSoon },
+          { place: "Shivaji Chowk", kind: "jam", severity: "high", status: "rejected", expiresAt: expiresSoon },
+          { place: "Saat Rasta", kind: "jam", severity: "medium", status: "verified", expiresAt: new Date(now.getTime() - 1000) },
+        ],
+      },
+      { now, source: "live" }
+    );
+
+    const before = new Map(
+      baseline.insights
+        .filter((insight) => insight.hotspot === "Shivaji Chowk")
+        .map((insight) => [insight.timeBucket, insight])
+    );
+    const after = withCrowd.insights.filter((insight) => insight.hotspot === "Shivaji Chowk");
+    expect(after.length).toBe(before.size);
+    for (const insight of after) {
+      // high verified (2) + high pending at half weight (1) = +3; rejected and expired never count.
+      expect(insight.demandScore).toBe(before.get(insight.timeBucket).demandScore + 3);
+      expect(insight.reasons.join(" ")).toContain("verified community report");
+    }
+    expect(withCrowd.crowdSummary.verifiedCount).toBe(1);
+    expect(withCrowd.crowdSummary.pendingCount).toBe(1);
+    expect(withCrowd.crowdSummary.topKinds[0]).toEqual({ kind: "jam", count: 2 });
+    expect(withCrowd.modelVersion).toBe("speedo-ai-dispatcher-v2");
   });
 
   it("detects high-severity safety signals but ignores ordinary help phrasing", () => {

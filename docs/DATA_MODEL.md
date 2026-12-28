@@ -93,6 +93,56 @@ Publicly readable; created only by police/admins with a strict schema:
 
 Consumers filter out expired updates using `isActiveTraffic`.
 
+### `crowdReports/{reportId}` — community traffic reports
+
+Signed-in users report jams and blockages as **pending**; only police/admins can
+review them:
+
+- `place` (canonical place from `shared/places.json`), `kind`
+  (`jam | construction | event | hazard | other`), `severity`
+  (`low | medium | high`), optional `note` (≤ 200 chars)
+- `durationMinutes` (15–360), `expiresAt`
+- `status` (`pending | verified | rejected`), `createdBy`, `createdAt`, `updatedAt`
+- review metadata written by authorities only: `verifiedAt`, `verifiedBy`
+
+Signed-in users can read; creation is restricted to a strict schema with
+`status: "pending"` and `createdBy == uid()`; updates are restricted to police
+and admins reviewing a pending report; deletes are denied. Configure Firestore
+TTL on `expiresAt` to prune expired pending reports (a field override is
+included in [`firestore.indexes.json`](../firestore.indexes.json)).
+
+The AI backend reads this collection with the Admin SDK: verified reports
+influence demand forecasts at full weight, pending ones at half weight, and
+rejected/expired ones never do. See [AI_DISPATCHER.md](AI_DISPATCHER.md).
+
+### `repairServices/{serviceId}` — roadside assistance directory
+
+Publicly readable so any stranded driver can find help; created and updated only
+by police/admins with a strict schema:
+
+- `name` (1–120), `phone` (10–15 digits, digits only), `place`
+  (canonical place from `shared/places.json`)
+- `services`: array of 1–6 kinds (`repair | towing | tyre | battery | fuel | other`)
+- `note` (≤ 200 chars, optional), `isLive` (availability toggle)
+- `createdBy`, `createdAt`, `updatedAt`
+
+Updates may change any directory field plus `updatedAt`; deletes are denied.
+Client-side helpers live in [`src/utils/repair.js`](../src/utils/repair.js).
+
+### `repairRequests/{requestId}` — logged roadside help requests
+
+Created by signed-in users after choosing a service (contact links for calling
+and WhatsApp work without an account; the log is optional):
+
+- `serviceId`, `serviceName`, `place`, `issue`
+  (`flat_tyre | battery | fuel | engine | brakes | accident | towing | other`),
+  `vehicleType` (`bike | car | auto | other`), `note` (≤ 200 chars)
+- `status` (`open → contacted | resolved | cancelled`), `userUid`, `createdAt`, `updatedAt`
+
+Readable by the owner and police/admins; owners may change only `status` from
+`open`; deletes are denied. Aggregated request patterns could later feed the AI
+dispatcher (not implemented).
+
 ### `contactReports/{reportId}` — support messages
 
 Owner or authority readable; owner-created with validated fields:
@@ -116,6 +166,7 @@ Owner or authority readable; owner-created with validated fields:
 - slots ordered by slot number
 - vehicle history by parking area and status
 - AI insights by hotspot, time bucket, and generation time
+- crowd reports by status and creation time (community report queues)
 
 ## Realtime Database
 

@@ -8,6 +8,7 @@ import { createT } from "./i18n";
 import { useAuth } from "./contexts/AuthContext";
 import { useNavigate } from "react-router-dom";
 import { TRAFFIC_HOTSPOTS } from "./data/places";
+import CrowdPoliceQueue from "./components/CrowdPoliceQueue";
 
 const REASONS = [
   "accident",
@@ -152,6 +153,8 @@ export default function TrafficPolicePage() {
           </div>
         </div>
       </div>
+
+      <CrowdPoliceQueue />
     </div>
   );
 }
