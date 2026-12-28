@@ -233,15 +233,6 @@ export async function rejectRideRequest(requestId, riderId) {
       rejectedAt: serverTimestamp(),
       updatedAt: serverTimestamp(),
     });
-    transaction.set(
-      doc(db, "rideRequestLocks", lockDocId(request.routeId, request.passengerId)),
-      {
-        routeId: request.routeId,
-        passengerId: request.passengerId,
-        activeRequestId: "",
-        updatedAt: serverTimestamp(),
-      }
-    );
   });
 }
 

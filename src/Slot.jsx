@@ -66,7 +66,6 @@ export default function Slots() {
       <form className="admin-actions" onSubmit={handleAddSlot}>
         <input
           className="admin-input"
-          style={{ maxWidth: 260 }}
           value={slotNumber}
           onChange={(event) => setSlotNumber(event.target.value)}
           placeholder={t("admin_slot_number_placeholder")}

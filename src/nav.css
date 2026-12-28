@@ -62,13 +62,13 @@ html[data-theme="dark"] body .app-header {
 }
 
 body .app-nav {
-  width: min(1240px, 100%);
+  width: min(1400px, 100%);
   height: var(--ui-nav-height);
   margin: 0 auto;
   padding: 0 clamp(14px, 3vw, 32px);
   display: flex;
   align-items: center;
-  gap: 18px;
+  gap: 14px;
 }
 
 body .app-brand {
@@ -111,10 +111,10 @@ body .app-nav-link {
   display: inline-flex;
   align-items: center;
   min-height: 40px;
-  padding: 8px 12px;
+  padding: 8px 9px;
   border-radius: 999px;
   color: rgba(255, 255, 255, 0.84);
-  font-size: 0.89rem;
+  font-size: 0.86rem;
   font-weight: 650;
   text-decoration: none;
   white-space: nowrap;
@@ -364,7 +364,7 @@ body .app-main {
   outline: none;
 }
 
-@media (max-width: 1080px) {
+@media (max-width: 1330px) {
   :root {
     --ui-nav-height: 64px;
   }
@@ -398,7 +398,7 @@ body .app-main {
   }
 }
 
-@media (min-width: 1081px) {
+@media (min-width: 1331px) {
   body .app-menu-backdrop,
   body .app-mobile-panel {
     display: none;

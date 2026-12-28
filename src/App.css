@@ -31,9 +31,9 @@
 }
 
 .admin-panel {
-  width: min(1120px, calc(100% - 32px));
-  margin: 24px auto;
-  padding: 24px;
+  width: min(1120px, calc(100% - 24px));
+  margin: 16px auto;
+  padding: clamp(16px, 4vw, 24px);
   border: 1px solid var(--card-border);
   border-radius: 18px;
   background: var(--card-bg);
@@ -51,7 +51,7 @@
 
 .admin-title {
   margin: 0;
-  font-size: 1.6rem;
+  font-size: clamp(1.3rem, 4.5vw, 1.6rem);
 }
 
 .admin-subtitle {
@@ -87,6 +87,12 @@
   flex-wrap: wrap;
   gap: 10px;
   margin: 18px 0;
+}
+
+.admin-actions > .admin-input,
+.admin-actions > .admin-select {
+  flex: 1 1 200px;
+  max-width: 240px;
 }
 
 .admin-btn {
@@ -185,4 +191,87 @@
 .status-pill--inactive {
   background: rgba(100, 116, 139, 0.14);
   color: var(--muted-text);
+}
+
+@media (max-width: 640px) {
+  .admin-actions > .admin-input,
+  .admin-actions > .admin-select {
+    flex-basis: 100%;
+    max-width: none;
+  }
+
+  .admin-actions > .admin-btn {
+    flex: 1 1 100%;
+  }
+
+  .admin-table thead {
+    display: none;
+  }
+
+  .admin-table,
+  .admin-table tbody,
+  .admin-table tr,
+  .admin-table td {
+    display: block;
+    width: 100%;
+  }
+
+  .admin-table tr {
+    padding: 10px 12px;
+    border-bottom: 1px solid var(--card-border);
+  }
+
+  .admin-table tr:last-child {
+    border-bottom: 0;
+  }
+
+  .admin-table td {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 4px 0;
+    border: 0;
+    white-space: normal;
+    text-align: right;
+    overflow-wrap: anywhere;
+  }
+
+  .admin-table td::before {
+    content: attr(data-label);
+    flex-shrink: 0;
+    color: var(--muted-text);
+    font-size: 0.78rem;
+    font-weight: 700;
+    text-align: left;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+  }
+
+  .admin-table td.admin-table-primary {
+    font-weight: 700;
+  }
+
+  .admin-table td[data-label]:empty {
+    display: none;
+  }
+
+  .admin-table td.admin-empty {
+    display: block;
+    padding: 14px 0;
+    text-align: center;
+  }
+
+  .admin-table td.admin-empty::before {
+    content: none;
+  }
+
+  .admin-table .admin-btn {
+    padding: 7px 12px;
+    font-size: 0.8rem;
+  }
+
+  .admin-table-wrapper .admin-empty {
+    padding: 18px 10px;
+  }
 }

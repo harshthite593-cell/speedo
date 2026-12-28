@@ -26,6 +26,7 @@ import {
   getSlots,
   getVehicles,
   parkVehicle,
+  prepareParkingLot,
   releaseVehicle,
 } from "./parking";
 
@@ -178,5 +179,61 @@ describe("parking transactions", () => {
     await releaseVehicle("v1");
     expect(mocks.transaction.get).toHaveBeenCalledTimes(1);
     expect(mocks.transaction.update).not.toHaveBeenCalled();
+  });
+
+  it("stores the owner uid when a driver self-parks", async () => {
+    mocks.transaction.get.mockImplementation(async (ref) => {
+      if (ref.path === "slots/parking-1_A-1") {
+        return { exists: () => true, data: () => ({ status: "vacant" }) };
+      }
+      return { exists: () => false };
+    });
+
+    await parkVehicle({
+      parkingId: "parking-1",
+      vehicleNumber: "MH13AB1234",
+      ownerName: "Alice",
+      slotNumber: "A-1",
+      ownerUid: "alice",
+    });
+
+    expect(mocks.transaction.set).toHaveBeenCalledWith(
+      expect.objectContaining({ id: "auto-id" }),
+      expect.objectContaining({ ownerUid: "alice", status: "parked" })
+    );
+  });
+});
+
+describe("parking lot preparation", () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it("asks the API to provision slots for an empty lot", async () => {
+    const fetchMock = vi.fn().mockResolvedValue({
+      ok: true,
+      json: async () => ({ parkingId: "saat-rasta", createdSlots: 6 }),
+    });
+    vi.stubGlobal("fetch", fetchMock);
+
+    const result = await prepareParkingLot("saat-rasta", {
+      name: "Saat Rasta Parking",
+      totalSlots: 6,
+      getIdToken: async () => "token-123",
+    });
+
+    expect(fetchMock).toHaveBeenCalledWith(
+      "/api/parking/lots/saat-rasta/prepare",
+      expect.objectContaining({
+        method: "POST",
+        headers: expect.objectContaining({ Authorization: "Bearer token-123" }),
+      })
+    );
+    expect(result.createdSlots).toBe(6);
+  });
+
+  it("requires a signed-in user token", async () => {
+    await expect(prepareParkingLot("saat-rasta", { getIdToken: async () => "" }))
+      .rejects.toThrow("Authentication required.");
   });
 });

@@ -15,6 +15,7 @@ import {
   serverTimestamp,
   updateDoc,
   where,
+  writeBatch,
 } from "firebase/firestore";
 import {
   deleteObject,
@@ -141,6 +142,40 @@ function vehicleData(parkingId, overrides = {}) {
   };
 }
 
+function parkBatch(firestore, { vehicleId, slotId, slotNumber, ownerUid, parkingId = "lot1" }) {
+  const batch = writeBatch(firestore);
+  batch.set(doc(firestore, `vehicles/${vehicleId}`), {
+    parkingId,
+    vehicleNumber: "MH13AB1234",
+    ownerName: "Owner",
+    selectedSlot: slotNumber,
+    status: "parked",
+    ownerUid,
+    createdAt: serverTimestamp(),
+    updatedAt: serverTimestamp(),
+  });
+  batch.update(doc(firestore, `slots/${slotId}`), {
+    status: "occupied",
+    currentVehicleId: vehicleId,
+    updatedAt: serverTimestamp(),
+  });
+  return batch.commit();
+}
+
+function releaseBatch(firestore, { vehicleId, slotId }) {
+  const batch = writeBatch(firestore);
+  batch.update(doc(firestore, `vehicles/${vehicleId}`), {
+    status: "left",
+    updatedAt: serverTimestamp(),
+  });
+  batch.update(doc(firestore, `slots/${slotId}`), {
+    status: "vacant",
+    currentVehicleId: "",
+    updatedAt: serverTimestamp(),
+  });
+  return batch.commit();
+}
+
 function contactData(userUid, overrides = {}) {
   return {
     name: "Alice",
@@ -250,7 +285,12 @@ describe("Firestore user and profile rules", () => {
     );
     await assertFails(
       updateDoc(doc(alice.firestore(), "users/alice"), {
-        riderVerificationStatus: "verified",
+        riderVerificationStatus: "rejected",
+      })
+    );
+    await assertFails(
+      updateDoc(doc(alice.firestore(), "users/alice"), {
+        riderVerifiedBy: "alice",
       })
     );
   });
@@ -487,6 +527,108 @@ describe("Firestore authority rules", () => {
     await assertFails(getDoc(doc(bob.firestore(), "contactReports/report1")));
     await assertSucceeds(
       getDoc(doc(officer.firestore(), "contactReports/report1"))
+    );
+  });
+});
+
+describe("Firestore self-parking rules", () => {
+  it("lets a signed-in driver park and release their own vehicle atomically", async () => {
+    await seed(async (firestore) => {
+      await setDoc(doc(firestore, "slots/lot1_A1"), slotData("lot1", "A1"));
+    });
+    const alice = env.authenticatedContext("alice").firestore();
+
+    await assertSucceeds(
+      parkBatch(alice, { vehicleId: "v1", slotId: "lot1_A1", slotNumber: "A1", ownerUid: "alice" })
+    );
+    const slotSnap = await getDoc(doc(alice, "slots/lot1_A1"));
+    expect(slotSnap.data().status).toBe("occupied");
+    expect(slotSnap.data().currentVehicleId).toBe("v1");
+
+    await assertSucceeds(releaseBatch(alice, { vehicleId: "v1", slotId: "lot1_A1" }));
+    const releasedSlot = await getDoc(doc(alice, "slots/lot1_A1"));
+    expect(releasedSlot.data().status).toBe("vacant");
+    expect(releasedSlot.data().currentVehicleId).toBe("");
+    const releasedVehicle = await getDoc(doc(alice, "vehicles/v1"));
+    expect(releasedVehicle.data().status).toBe("left");
+  });
+
+  it("rejects forged ownership, ghost vehicles, and mismatched slots", async () => {
+    await seed(async (firestore) => {
+      await Promise.all([
+        setDoc(doc(firestore, "slots/lot1_A1"), slotData("lot1", "A1")),
+        setDoc(doc(firestore, "slots/lot1_A2"), slotData("lot1", "A2")),
+        setDoc(
+          doc(firestore, "vehicles/v-bob"),
+          vehicleData("lot1", { ownerUid: "bob", selectedSlot: "A2" })
+        ),
+      ]);
+    });
+    const alice = env.authenticatedContext("alice").firestore();
+
+    // Cannot claim another user's identity on the vehicle document.
+    await assertFails(
+      parkBatch(alice, { vehicleId: "v-forged", slotId: "lot1_A1", slotNumber: "A1", ownerUid: "bob" })
+    );
+    // Cannot occupy a slot with a vehicle someone else owns.
+    const stealBatch = writeBatch(alice);
+    stealBatch.update(doc(alice, "slots/lot1_A2"), {
+      status: "occupied",
+      currentVehicleId: "v-bob",
+      updatedAt: serverTimestamp(),
+    });
+    await assertFails(stealBatch.commit());
+    // Cannot mark a slot occupied without a matching vehicle document.
+    const ghostBatch = writeBatch(alice);
+    ghostBatch.update(doc(alice, "slots/lot1_A1"), {
+      status: "occupied",
+      currentVehicleId: "ghost",
+      updatedAt: serverTimestamp(),
+    });
+    await assertFails(ghostBatch.commit());
+    // Vehicle's selectedSlot must match the slot being occupied.
+    await assertFails(
+      parkBatch(alice, { vehicleId: "v-mismatch", slotId: "lot1_A1", slotNumber: "A9", ownerUid: "alice" })
+    );
+    // The slot must not be taken over while another vehicle is linked to it.
+    await seed(async (firestore) => {
+      await setDoc(
+        doc(firestore, "slots/lot1_A3"),
+        slotData("lot1", "A3", { status: "occupied", currentVehicleId: "v-bob" })
+      );
+    });
+    await assertFails(
+      parkBatch(alice, { vehicleId: "v-late", slotId: "lot1_A3", slotNumber: "A3", ownerUid: "alice" })
+    );
+  });
+
+  it("does not let another user release someone else's parked vehicle", async () => {
+    await seed(async (firestore) => {
+      await Promise.all([
+        setDoc(doc(firestore, "slots/lot1_A1"), slotData("lot1", "A1")),
+        setDoc(
+          doc(firestore, "vehicles/v-alice"),
+          vehicleData("lot1", { ownerUid: "alice", selectedSlot: "A1" })
+        ),
+      ]);
+    });
+    await seed(async (firestore) => {
+      await updateDoc(doc(firestore, "slots/lot1_A1"), {
+        status: "occupied",
+        currentVehicleId: "v-alice",
+      });
+    });
+    const bob = env.authenticatedContext("bob").firestore();
+
+    await assertFails(releaseBatch(bob, { vehicleId: "v-alice", slotId: "lot1_A1" }));
+    await assertFails(updateDoc(doc(bob, "vehicles/v-alice"), { status: "left", updatedAt: serverTimestamp() }));
+    // Bob also cannot overwrite the vehicle to make it his own.
+    await assertFails(
+      updateDoc(doc(bob, "vehicles/v-alice"), {
+        status: "left",
+        ownerUid: "bob",
+        updatedAt: serverTimestamp(),
+      })
     );
   });
 });

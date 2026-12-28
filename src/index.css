@@ -87,6 +87,30 @@ a {
   background: #16a34a;
 }
 
+.speedo-map-marker--parking.is-selected {
+  background: #15803d;
+  box-shadow: 0 0 0 4px rgba(22, 163, 74, 0.3), 0 6px 16px rgba(15, 23, 42, 0.45);
+}
+
+.speedo-map-marker--user {
+  width: 34px;
+  height: 34px;
+  border-radius: 9999px;
+  border-color: #ffffff;
+  background: #2563eb;
+  transform: none;
+  box-shadow: 0 0 0 6px rgba(37, 99, 235, 0.22), 0 4px 12px rgba(15, 23, 42, 0.35);
+}
+
+.speedo-map-marker--user span {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transform: none;
+  font-size: 16px;
+  font-weight: 400;
+}
+
 .speedo-map-marker--traffic {
   background: #dc2626;
 }

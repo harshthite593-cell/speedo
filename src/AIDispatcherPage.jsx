@@ -35,36 +35,6 @@ export default function AIDispatcherPage() {
   const [safetyResult, setSafetyResult] = useState(null);
   const [safetyBusy, setSafetyBusy] = useState(false);
 
-  const loadInsights = useCallback(
-    async ({ force = false, simulation = false } = {}) => {
-      setLoading(true);
-      setError("");
-      try {
-        const url = simulation
-          ? "/api/ai/simulate?scenario=rush"
-          : `/api/ai/demand${force ? "?refresh=1" : ""}`;
-        const response = await fetch(url);
-        if (!response.ok) throw new Error("AI request failed");
-        const payload = await response.json();
-        setData(payload);
-        setSimulating(simulation);
-        setSelectedCell(payload.insights?.[0] || null);
-        setRanked([]);
-      } catch {
-        setError(t("ai_error"));
-        showToast(t("ai_error"), "error");
-      } finally {
-        setLoading(false);
-      }
-    },
-    [showToast, t]
-  );
-
-  useEffect(() => {
-    const timer = setTimeout(() => loadInsights(), 0);
-    return () => clearTimeout(timer);
-  }, [loadInsights]);
-
   const selectCell = useCallback(async (insight) => {
     if (!insight) return;
     setSelectedCell(insight);
@@ -85,6 +55,38 @@ export default function AIDispatcherPage() {
       setRankedLoading(false);
     }
   }, []);
+
+  const loadInsights = useCallback(
+    async ({ force = false, simulation = false } = {}) => {
+      setLoading(true);
+      setError("");
+      try {
+        const url = simulation
+          ? "/api/ai/simulate?scenario=rush"
+          : `/api/ai/demand${force ? "?refresh=1" : ""}`;
+        const response = await fetch(url);
+        if (!response.ok) throw new Error("AI request failed");
+        const payload = await response.json();
+        setData(payload);
+        setSimulating(simulation);
+        const first = payload.insights?.[0] || null;
+        setSelectedCell(first);
+        setRanked([]);
+        if (first) await selectCell(first);
+      } catch {
+        setError(t("ai_error"));
+        showToast(t("ai_error"), "error");
+      } finally {
+        setLoading(false);
+      }
+    },
+    [selectCell, showToast, t]
+  );
+
+  useEffect(() => {
+    const timer = setTimeout(() => loadInsights(), 0);
+    return () => clearTimeout(timer);
+  }, [loadInsights]);
 
   const checkSafety = useCallback(async () => {
     if (!safetyText.trim()) return;

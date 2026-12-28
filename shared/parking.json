@@ -1,0 +1,109 @@
+{
+  "SOLAPUR_PARKING": [
+    {
+      "id": "saat-rasta",
+      "name": "Saat Rasta Parking",
+      "area": "Saat Rasta",
+      "lat": 17.6718,
+      "lon": 75.906,
+      "parking": "surface",
+      "capacity": 40,
+      "totalSlots": 6
+    },
+    {
+      "id": "solapur-railway-station-parking",
+      "name": "Solapur Railway Station Parking",
+      "area": "Solapur Railway Station",
+      "lat": 17.6628,
+      "lon": 75.9078,
+      "capacity": 60,
+      "totalSlots": 8
+    },
+    {
+      "id": "central-bus-stand-parking",
+      "name": "Central Bus Stand Parking",
+      "area": "Central Bus Stand Shivaji Chowk",
+      "lat": 17.6665,
+      "lon": 75.9031,
+      "capacity": 45,
+      "totalSlots": 6
+    },
+    {
+      "id": "park-chowk-parking",
+      "name": "Park Chowk Parking",
+      "area": "Park Chowk",
+      "lat": 17.6601,
+      "lon": 75.8972,
+      "capacity": 24,
+      "totalSlots": 6
+    },
+    {
+      "id": "lucky-chowk-parking",
+      "name": "Lucky Chowk Open Parking",
+      "area": "Lucky Chowk",
+      "lat": 17.6522,
+      "lon": 75.9118,
+      "parking": "surface",
+      "capacity": 20,
+      "totalSlots": 5
+    },
+    {
+      "id": "ashok-chowk-parking",
+      "name": "Ashok Chowk Open Parking",
+      "area": "Ashok Chowk",
+      "lat": 17.6548,
+      "lon": 75.9178,
+      "parking": "surface",
+      "capacity": 35,
+      "totalSlots": 6
+    },
+    {
+      "id": "market-yard-parking",
+      "name": "Market Yard Parking",
+      "area": "Market Yard Chowk",
+      "lat": 17.6702,
+      "lon": 75.9205,
+      "capacity": 50,
+      "totalSlots": 6
+    },
+    {
+      "id": "solapur-mall-parking",
+      "name": "Solapur Mall Parking",
+      "area": "Jule Solapur Road",
+      "lat": 17.6642,
+      "lon": 75.895,
+      "capacity": 80,
+      "totalSlots": 8
+    },
+    {
+      "id": "siddheshwar-temple-parking",
+      "name": "Siddheshwar Temple Private Parking",
+      "area": "Siddheshwar Temple and Lake",
+      "lat": 17.6525,
+      "lon": 75.885,
+      "access": "private",
+      "capacity": 18,
+      "totalSlots": 4
+    },
+    {
+      "id": "jule-solapur-ground-parking",
+      "name": "Jule Solapur Ground Parking",
+      "area": "Jule Solapur Road",
+      "lat": 17.6848,
+      "lon": 75.8825,
+      "parking": "surface",
+      "capacity": 70,
+      "totalSlots": 6
+    },
+    {
+      "id": "hotgi-road-parking",
+      "name": "Hotgi Road Truck Parking",
+      "area": "Hotgi Road",
+      "lat": 17.64,
+      "lon": 75.93,
+      "parking": "surface",
+      "capacity": 30,
+      "totalSlots": 5
+    }
+  ]
+}

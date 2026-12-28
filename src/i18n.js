@@ -322,7 +322,7 @@ rider_subtitle:
 
 rider_verification_title: "Rider verification status",
 rider_verification_text:
-  "Upload your licence and vehicle details in the Traffic Police panel to get verified. Verified riders get more visibility and trust.",
+  "Rider accounts are verified by the traffic police using the licence uploaded at signup. Verified riders can create routes and get more visibility and trust.",
 
 rider_status_none: "Not submitted",
 rider_status_pending: "Under review",
@@ -740,7 +740,7 @@ rider_subtitle:
 
 rider_verification_title: "रायडर व्हेरिफिकेशन स्टेटस",
 rider_verification_text:
-  "ट्रॅफिक पोलिस पॅनेलमध्ये तुमचा परवाना आणि वाहन माहिती अपलोड करा. व्हेरिफाइड रायडरना जास्त व्हिजिबिलिटी आणि विश्वास मिळतो.",
+  "साइनअपच्या वेळी अपलोड केलेल्या परवान्याच्या आधारे ट्रॅफिक पोलिस रायडर खाते व्हेरिफाय करतात. व्हेरिफाइड रायडर मार्ग तयार करू शकतात आणि त्यांना जास्त व्हिजिबिलिटी व विश्वास मिळतो.",
 
 rider_status_none: "सबमिट केलेले नाही",
 rider_status_pending: "तपासणीमध्ये",
@@ -1109,7 +1109,7 @@ rider_subtitle:
 
 rider_verification_title: "राइडर वेरिफिकेशन स्टेटस",
 rider_verification_text:
-  "ट्रैफिक पुलिस पैनल में अपना लाइसेंस और वाहन जानकारी अपलोड करें. वेरिफाइड राइडर्स को ज़्यादा विज़िबिलिटी और भरोसा मिलता है.",
+  "साइनअप के समय अपलोड किए गए लाइसेंस के आधार पर ट्रैफ़िक पुलिस राइडर खाते वेरिफाई करती है. वेरिफाइड राइडर रूट बना सकते हैं और उन्हें ज़्यादा विज़िबिलिटी और भरोसा मिलता है.",
 
 rider_status_none: "सबमिट नहीं किया",
 rider_status_pending: "जाँच जारी",

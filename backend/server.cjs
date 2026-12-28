@@ -156,48 +156,257 @@ app.get("/api/health", (_req, res) => {
   res.json({ ok: true, service: "speedo-api" });
 });
 
-app.get("/api/parking", parkingLimiter, async (_req, res) => {
-  const cacheKey = "solapur-parking";
+const PARKING_RADIUS_MIN_M = 500;
+const PARKING_RADIUS_MAX_M = 20000;
+const PARKING_RADIUS_DEFAULT_M = 3000;
+const SOLAPUR_CATALOG_RANGE_M = 40000;
+const parkingCatalog = (() => {
+  try {
+    const raw = JSON.parse(
+      fs.readFileSync(path.join(__dirname, "../shared/parking.json"), "utf8")
+    );
+    return Array.isArray(raw?.SOLAPUR_PARKING) ? raw.SOLAPUR_PARKING : [];
+  } catch {
+    return [];
+  }
+})();
+
+function haversineMeters(lat1, lon1, lat2, lon2) {
+  const toRad = (deg) => (deg * Math.PI) / 180;
+  const dLat = toRad(lat2 - lat1);
+  const dLon = toRad(lon2 - lon1);
+  const a =
+    Math.sin(dLat / 2) ** 2 +
+    Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLon / 2) ** 2;
+  return 6371000 * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+}
+
+function catalogElementsNear(lat, lon, radiusMeters) {
+  if (haversineMeters(lat, lon, DEFAULT_CENTER[0], DEFAULT_CENTER[1]) > SOLAPUR_CATALOG_RANGE_M) {
+    return [];
+  }
+  return parkingCatalog
+    .filter((lot) => haversineMeters(lat, lon, lot.lat, lot.lon) <= radiusMeters)
+    .map((lot) => {
+      const tags = {
+        name: lot.name,
+        amenity: "parking",
+        "speedo:parkingId": lot.id,
+        "speedo:area": lot.area,
+        "speedo:totalSlots": String(lot.totalSlots || 6),
+      };
+      if (lot.access) tags.access = lot.access;
+      if (lot.parking) tags.parking = lot.parking;
+      if (lot.capacity) tags.capacity = String(lot.capacity);
+      return {
+        id: `speedo-${lot.id}`,
+        lat: lot.lat,
+        lon: lot.lon,
+        source: "catalog",
+        tags,
+      };
+    });
+}
+
+function mergeParkingElements(osmElements, catalogElements) {
+  const osmNames = new Set(
+    osmElements
+      .map((element) => String(element.tags?.name || "").trim().toLowerCase())
+      .filter(Boolean)
+  );
+  const merged = [...osmElements];
+  for (const spot of catalogElements) {
+    const name = String(spot.tags?.name || "").trim().toLowerCase();
+    if (name && osmNames.has(name)) continue;
+    merged.push(spot);
+  }
+  return merged;
+}
+
+app.get("/api/parking", parkingLimiter, async (req, res) => {
+  const hasLat = req.query.lat !== undefined && req.query.lat !== "";
+  const hasLon = req.query.lon !== undefined && req.query.lon !== "";
+  let center = DEFAULT_CENTER;
+  let radius = PARKING_RADIUS_DEFAULT_M;
+  let customLocation = false;
+
+  if (hasLat || hasLon) {
+    const lat = Number(req.query.lat);
+    const lon = Number(req.query.lon);
+    if (
+      !hasLat ||
+      !hasLon ||
+      !Number.isFinite(lat) ||
+      !Number.isFinite(lon) ||
+      Math.abs(lat) > 90 ||
+      Math.abs(lon) > 180
+    ) {
+      return res.status(400).json({ error: "Valid lat and lon are required." });
+    }
+    center = [lat, lon];
+    customLocation = true;
+  }
+
+  if (req.query.radius !== undefined && req.query.radius !== "") {
+    const requestedRadius = Number(req.query.radius);
+    if (Number.isFinite(requestedRadius)) {
+      radius = Math.min(
+        PARKING_RADIUS_MAX_M,
+        Math.max(PARKING_RADIUS_MIN_M, Math.round(requestedRadius))
+      );
+    }
+  }
+
+  const cacheKey = customLocation
+    ? `parking:${center[0].toFixed(3)}:${center[1].toFixed(3)}:${radius}`
+    : "solapur-parking";
   const cached = parkingCache.get(cacheKey);
   if (cached && Date.now() - cached.storedAt < PARKING_CACHE_TTL_MS) {
     return res.json(cached.data);
   }
 
+  const catalogElements = catalogElementsNear(center[0], center[1], radius);
   const query = `
     [out:json][timeout:25];
-    node["amenity"="parking"]
-    (around:3000, ${DEFAULT_CENTER[0]}, ${DEFAULT_CENTER[1]});
-    out body;
+    nwr["amenity"="parking"]
+    (around:${radius}, ${center[0]}, ${center[1]});
+    out center;
   `;
   const body = `data=${encodeURIComponent(query)}`;
   const endpoints = (process.env.OVERPASS_ENDPOINTS ||
-    "https://overpass.kumi.systems/api/interpreter,https://overpass-api.de/api/interpreter")
+    "https://overpass-api.de/api/interpreter,https://overpass.kumi.systems/api/interpreter")
     .split(",")
     .map((endpoint) => endpoint.trim())
     .filter(Boolean);
 
   for (const endpoint of endpoints) {
     try {
+      // Overpass mirrors reject bare fetch requests (no User-Agent / Accept) with 406.
       const response = await fetch(endpoint, {
         method: "POST",
-        headers: { "Content-Type": "application/x-www-form-urlencoded" },
+        headers: {
+          "Content-Type": "application/x-www-form-urlencoded",
+          Accept: "application/json",
+          "User-Agent": "Speedo/1.0 (Solapur parking lookup)",
+        },
         body,
-        signal: AbortSignal.timeout(20000),
+        signal: AbortSignal.timeout(8000),
       });
 
       if (!response.ok) continue;
       const data = JSON.parse(await response.text());
       if (!data || !Array.isArray(data.elements)) continue;
 
-      parkingCache.set(cacheKey, { data, storedAt: Date.now() });
-      return res.json(data);
+      const osmElements = data.elements
+        .map((element) =>
+          element.lat != null && element.lon != null
+            ? element
+            : { ...element, lat: element.center?.lat, lon: element.center?.lon }
+        )
+        .filter((element) => element.lat != null && element.lon != null);
+      const payload = { ...data, elements: mergeParkingElements(osmElements, catalogElements) };
+      parkingCache.set(cacheKey, { data: payload, storedAt: Date.now() });
+      return res.json(payload);
     } catch (error) {
       console.warn(`Overpass endpoint failed: ${endpoint}: ${error.message}`);
     }
   }
 
+  if (catalogElements.length > 0) {
+    // Overpass is unreachable, but curated city parking keeps the map usable.
+    const payload = {
+      elements: catalogElements,
+      partial: true,
+      source: "catalog",
+    };
+    parkingCache.set(cacheKey, { data: payload, storedAt: Date.now() });
+    return res.json(payload);
+  }
+
   return res.status(502).json({ error: "Parking data is temporarily unavailable." });
 });
+
+const parkingIdPattern = /^[a-z0-9][a-z0-9-]{0,79}$/;
+
+function parkingNameFromId(parkingId) {
+  return String(parkingId)
+    .split("-")
+    .filter(Boolean)
+    .map((part) => part.charAt(0).toUpperCase() + part.slice(1))
+    .join(" ") || "Parking";
+}
+
+app.post(
+  "/api/parking/lots/:parkingId/prepare",
+  apiLimiter,
+  requireFirebaseAuth,
+  async (req, res) => {
+    const parkingId = String(req.params.parkingId || "");
+    if (!parkingIdPattern.test(parkingId)) {
+      return res.status(400).json({ error: "Invalid parking id." });
+    }
+    const requestedName =
+      typeof req.body?.name === "string" ? req.body.name.trim().slice(0, 120) : "";
+    const name = requestedName || parkingNameFromId(parkingId);
+    const requestedSlots = Number(req.body?.totalSlots);
+    const totalSlots = Number.isInteger(requestedSlots)
+      ? Math.min(Math.max(requestedSlots, 1), 24)
+      : 6;
+
+    try {
+      const { firestore } = getAdminServices();
+      const lotRef = firestore.collection("parkingLots").doc(parkingId);
+      const slotRefs = Array.from({ length: totalSlots }, (_, index) =>
+        firestore.collection("slots").doc(`${parkingId}_A${index + 1}`)
+      );
+
+      const result = await firestore.runTransaction(async (transaction) => {
+        const lotSnap = await transaction.get(lotRef);
+        const slotSnaps = await transaction.getAll(...slotRefs);
+        const now = FieldValue.serverTimestamp();
+        let createdLot = false;
+        let createdSlots = 0;
+        let lotName = name;
+
+        if (!lotSnap.exists) {
+          transaction.set(lotRef, { parkingId, name, totalSlots, createdAt: now, updatedAt: now });
+          createdLot = true;
+        } else {
+          lotName = lotSnap.data().name || name;
+        }
+
+        slotSnaps.forEach((snap, index) => {
+          if (snap.exists) return;
+          transaction.set(slotRefs[index], {
+            parkingId,
+            slotNumber: `A${index + 1}`,
+            status: "vacant",
+            currentVehicleId: "",
+            createdAt: now,
+            updatedAt: now,
+          });
+          createdSlots += 1;
+        });
+
+        return { createdLot, createdSlots, lotName };
+      });
+
+      return res.json({
+        parkingId,
+        name: result.lotName,
+        totalSlots,
+        createdLot: result.createdLot,
+        createdSlots: result.createdSlots,
+      });
+    } catch (error) {
+      if (looksLikeCredentialError(error)) {
+        return res.status(503).json({ error: "Parking service is unavailable." });
+      }
+      console.error(`Parking lot prepare failed: ${error.message}`);
+      return res.status(500).json({ error: "Unable to prepare parking lot." });
+    }
+  }
+);
 
 app.post(
   "/api/speedo-ai-text",

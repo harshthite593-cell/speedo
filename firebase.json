@@ -33,6 +33,8 @@
   "emulators": {
     "singleProjectMode": true,
     "ui": { "enabled": false },
+    "auth": { "host": "127.0.0.1", "port": 9099 },
+    "hosting": { "host": "127.0.0.1", "port": 5050 },
     "firestore": { "host": "127.0.0.1", "port": 8080 },
     "storage": { "host": "127.0.0.1", "port": 9199 },
     "database": { "host": "127.0.0.1", "port": 9000 }
