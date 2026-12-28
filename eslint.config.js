@@ -23,6 +23,7 @@ export default defineConfig([
     "build/**",
     "coverage/**",
     ".firebase/**",
+    ".wrangler/**",
     "node_modules/**",
   ]),
   {

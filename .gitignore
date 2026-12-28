@@ -16,6 +16,11 @@ coverage/
 *.p12
 service-account*.json
 
+# Cloudflare Wrangler local state and dev secrets
+.wrangler/
+.dev.vars
+functions/.dev.vars
+
 # Logs
 logs
 *.log

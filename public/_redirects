@@ -1,0 +1,2 @@
+# Cloudflare Pages SPA fallback. /api/* is handled by Functions first.
+/* /index.html 200

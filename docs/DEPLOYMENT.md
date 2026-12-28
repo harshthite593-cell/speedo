@@ -109,6 +109,24 @@ npx firebase-tools deploy --only hosting --project <project-id>
 
 Do not deploy that example until the corresponding backend service exists.
 
+### Option C: Cloudflare Pages (static app plus Pages Functions)
+
+`wrangler.toml`, `functions/api/[[path]].js`, `functions/_lib/`, `public/_redirects`, and `public/_headers` deploy the SPA and the Express `/api` routes to a single Cloudflare Pages project. Pages Functions run before the SPA fallback, and `public/_headers` serves the same CSP and security headers as `firebase.json`.
+
+```bash
+npm run build
+npx --yes wrangler@4 pages project create speedo --production-branch main
+npx --yes wrangler@4 pages deploy --project-name speedo
+```
+
+Pages Functions read secrets from the project environment, never from the browser bundle:
+
+- `FIREBASE_SERVICE_ACCOUNT`: full service-account JSON for the Firebase project (used for ID-token verification, custom tokens, and Firestore REST calls). The AI and rating endpoints depend on it.
+- `POLICE_PASSWORD` and `POLICE_AUTH_UID`: enable `/api/police/login`; the UID must be a Firebase Auth user holding the `police` custom claim.
+- `RETELL_API_KEY` and `RETELL_LLM_ID` (optional): enable `/api/speedo-ai-text`.
+
+Set them with `npx --yes wrangler@4 pages secret put <NAME> --project-name speedo`, then redeploy so the new values take effect. For local `wrangler pages dev`, put the same names in a gitignored `.dev.vars` file.
+
 ## 7. Optional integrations
 
 - **Retell text chat:** set `RETELL_API_KEY` and `RETELL_LLM_ID` on the server. The browser sends a Firebase ID token to `/api/speedo-ai-text`; the server adds the private key.
