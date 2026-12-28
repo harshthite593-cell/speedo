@@ -1,6 +1,13 @@
 import { createRequire } from "node:module";
 import request from "supertest";
 
+// Make the "credentials unavailable" case deterministic: without this, an
+// environment with ambient credentials or a local .env makes the Admin SDK
+// reach for the real Firestore service and the test hangs until timeout.
+process.env.GOOGLE_APPLICATION_CREDENTIALS = "__missing_speedo_credentials__.json";
+delete process.env.FIRESTORE_EMULATOR_HOST;
+delete process.env.FIREBASE_AUTH_EMULATOR_HOST;
+
 const require = createRequire(import.meta.url);
 const { app } = require("../server.cjs");
 
