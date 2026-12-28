@@ -123,26 +123,25 @@ describe("Police service login", () => {
   const login = (body) => request(app).post("/api/police/login").send(body);
 
   function stubConfigured() {
-    vi.stubEnv("POLICE_SERVICE_ID", "SOLAPUR-POLICE-01");
     vi.stubEnv("POLICE_PASSWORD", "police123");
     vi.stubEnv("POLICE_AUTH_UID", "police-account");
   }
 
   it("validates the request body", async () => {
     expect((await login({})).status).toBe(400);
-    expect((await login({ serviceId: "", password: "x" })).status).toBe(400);
-    expect((await login({ serviceId: "id", password: "" })).status).toBe(400);
+    expect((await login({ policeId: "", password: "x" })).status).toBe(400);
+    expect((await login({ policeId: "ab", password: "police123" })).status).toBe(400);
+    expect((await login({ policeId: "PC-1234", password: "" })).status).toBe(400);
     expect(
-      (await login({ serviceId: "id", password: "x".repeat(129) })).status
+      (await login({ policeId: "PC-1234", password: "x".repeat(129) })).status
     ).toBe(400);
   });
 
-  it("returns 503 when the service login is not configured", async () => {
-    vi.stubEnv("POLICE_SERVICE_ID", "");
+  it("returns 503 when the police login is not configured", async () => {
     vi.stubEnv("POLICE_PASSWORD", "");
     vi.stubEnv("POLICE_AUTH_UID", "");
     const response = await login({
-      serviceId: "SOLAPUR-POLICE-01",
+      policeId: "PC-1234",
       password: "police123",
     });
     expect(response.status).toBe(503);
@@ -151,29 +150,27 @@ describe("Police service login", () => {
     });
   });
 
-  it("rejects wrong credentials without touching Firebase", async () => {
+  it("rejects a wrong password without touching Firebase", async () => {
     stubConfigured();
     expect(
-      (await login({ serviceId: "SOLAPUR-POLICE-01", password: "wrong-pass" })).status
-    ).toBe(401);
-    expect(
-      (await login({ serviceId: "WRONG-ID", password: "police123" })).status
+      (await login({ policeId: "PC-1234", password: "wrong-pass" })).status
     ).toBe(401);
   });
 
-  it("mints a custom token for the mapped police account on success", async () => {
+  it("accepts any officer ID with the shared password and mints the token", async () => {
     stubConfigured();
     const mint = vi.fn().mockResolvedValue("custom-token-abc");
     app.locals.createPoliceCustomToken = mint;
 
-    const response = await login({
-      serviceId: "SOLAPUR-POLICE-01",
-      password: "police123",
-    });
-    expect(response.status).toBe(200);
-    expect(response.body.customToken).toBe("custom-token-abc");
+    for (const policeId of ["PC-1234", "OFF 77/MR", "solapur-traffic-9"]) {
+      const response = await login({ policeId, password: "police123" });
+      expect(response.status).toBe(200);
+      expect(response.body.customToken).toBe("custom-token-abc");
+      expect(response.body.policeId).toBe(policeId);
+    }
     expect(mint).toHaveBeenCalledWith("police-account", {
       purpose: "police-service-login",
+      policeId: "solapur-traffic-9",
     });
   });
 });

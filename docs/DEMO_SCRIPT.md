@@ -137,9 +137,9 @@ trips**, **verified community reports**, estimated carbon and fuel saved. Say:
 - [ ] Node 22 installed; `npm run demo` starts cleanly on a fresh shell
 - [ ] Fallback video recorded and copied to two devices
 - [ ] A police demo account (custom claim) exists if you plan to show the
-      community-report verification queue live — or set `POLICE_SERVICE_ID`,
-      `POLICE_PASSWORD`, and `POLICE_AUTH_UID` in `backend/.env` so the
-      "Traffic police sign in" card on the login page works with the shared
-      service ID (e.g. `SOLAPUR-POLICE-01` / `police123`)
+      community-report verification queue live — or set `POLICE_PASSWORD`
+      (e.g. `police123`) and `POLICE_AUTH_UID` in `backend/.env` so the
+      "Traffic police sign in" card on the login page works with any officer
+      ID plus the shared password
 - [ ] Phone + laptop both signed in before the pitch; Do-Not-Disturb on
 - [ ] Window width ~1280px so the 3D background and layouts look their best

@@ -83,7 +83,7 @@ npm run claim:role -- <firebase-uid> admin --remove
 
 The affected user must refresh their ID token or sign in again. `AuthProvider.refreshClaims()` is available for in-app refresh flows.
 
-For shared police terminals there is also a service-ID login on the login page: set `POLICE_SERVICE_ID`, `POLICE_PASSWORD`, and `POLICE_AUTH_UID` in `backend/.env` (see [`backend/.env.example`](backend/.env.example)) — the mapped account must already have the `police` claim. Credentials are verified only on the server and never ship to the browser.
+For shared police terminals there is also a simple login on the login page: any officer ID plus the shared password. Set `POLICE_PASSWORD` and `POLICE_AUTH_UID` in `backend/.env` (see [`backend/.env.example`](backend/.env.example)) — the mapped account must already have the `police` claim. The password is verified only on the server and never ships to the browser.
 
 ## Testing
 
