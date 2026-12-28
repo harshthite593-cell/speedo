@@ -8,6 +8,22 @@ export const parkingIcon = L.divIcon({
   popupAnchor: [0, -28],
 });
 
+export const parkingIconSelected = L.divIcon({
+  className: "speedo-map-marker speedo-map-marker--parking is-selected",
+  html: '<span aria-hidden="true">P</span>',
+  iconSize: [36, 36],
+  iconAnchor: [18, 36],
+  popupAnchor: [0, -34],
+});
+
+export const userIcon = L.divIcon({
+  className: "speedo-map-marker speedo-map-marker--user",
+  html: '<span aria-hidden="true"><i class="ri-navigation-fill"></i></span>',
+  iconSize: [34, 34],
+  iconAnchor: [17, 17],
+  popupAnchor: [0, -16],
+});
+
 export const trafficIcon = L.divIcon({
   className: "speedo-map-marker speedo-map-marker--traffic",
   html: '<span aria-hidden="true">!</span>',

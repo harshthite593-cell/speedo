@@ -171,6 +171,10 @@ body .ai-grid {
   margin-bottom: 16px;
 }
 
+body .ai-grid > * {
+  min-width: 0;
+}
+
 body .ai-grid--lower {
   grid-template-columns: minmax(0, 1.35fr) minmax(300px, 0.65fr);
 }
@@ -220,8 +224,10 @@ body .ai-panel-hint {
 }
 
 body .ai-heatmap-scroll {
+  max-width: 100%;
   overflow-x: auto;
   padding-bottom: 6px;
+  -webkit-overflow-scrolling: touch;
 }
 
 body .ai-heatmap {
@@ -539,7 +545,7 @@ body .ai-empty {
 @media (max-width: 960px) {
   body .ai-grid,
   body .ai-grid--lower {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
 
   body .ai-kpis {

@@ -299,6 +299,50 @@ service cloud.firestore {
         data.updatedAt is timestamp;
     }
 
+    function canSelfParkVehicle() {
+      return signedIn() &&
+        request.resource.data.get('ownerUid', '') == uid() &&
+        request.resource.data.status == 'parked';
+    }
+
+    function canReleaseOwnVehicle() {
+      return signedIn() &&
+        validVehicle(request.resource.data) &&
+        resource.data.get('ownerUid', '') == uid() &&
+        request.resource.data.get('ownerUid', '') == uid() &&
+        resource.data.status == 'parked' &&
+        request.resource.data.status == 'left' &&
+        request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'updatedAt']);
+    }
+
+    function canSelfOccupySlot() {
+      return signedIn() &&
+        resource.data.status == 'vacant' &&
+        resource.data.get('currentVehicleId', '') == '' &&
+        request.resource.data.status == 'occupied' &&
+        request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'currentVehicleId', 'updatedAt']) &&
+        isText(request.resource.data.currentVehicleId, 1, 128) &&
+        existsAfter(/databases/$(database)/documents/vehicles/$(request.resource.data.currentVehicleId)) &&
+        getAfter(/databases/$(database)/documents/vehicles/$(request.resource.data.currentVehicleId)).data.get('ownerUid', '') == uid() &&
+        getAfter(/databases/$(database)/documents/vehicles/$(request.resource.data.currentVehicleId)).data.get('status', '') == 'parked' &&
+        getAfter(/databases/$(database)/documents/vehicles/$(request.resource.data.currentVehicleId)).data.get('parkingId', '') == resource.data.parkingId &&
+        getAfter(/databases/$(database)/documents/vehicles/$(request.resource.data.currentVehicleId)).data.get('selectedSlot', '') == resource.data.slotNumber;
+    }
+
+    function canSelfReleaseSlot() {
+      return signedIn() &&
+        resource.data.status == 'occupied' &&
+        request.resource.data.status == 'vacant' &&
+        request.resource.data.currentVehicleId == '' &&
+        request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'currentVehicleId', 'updatedAt']) &&
+        isText(resource.data.currentVehicleId, 1, 128) &&
+        exists(/databases/$(database)/documents/vehicles/$(resource.data.currentVehicleId)) &&
+        get(/databases/$(database)/documents/vehicles/$(resource.data.currentVehicleId)).data.get('ownerUid', '') == uid() &&
+        get(/databases/$(database)/documents/vehicles/$(resource.data.currentVehicleId)).data.get('status', '') == 'parked' &&
+        existsAfter(/databases/$(database)/documents/vehicles/$(resource.data.currentVehicleId)) &&
+        getAfter(/databases/$(database)/documents/vehicles/$(resource.data.currentVehicleId)).data.get('status', '') == 'left';
+    }
+
     match /users/{userId} {
       allow read: if isOwner(userId) || isPolice() || isAdmin();
       allow create: if isOwner(userId) && validUser(request.resource.data) &&
@@ -439,13 +483,18 @@ service cloud.firestore {
 
     match /slots/{slotId} {
       allow read: if signedIn();
-      allow create, update: if isParkingAdmin() && validSlot(request.resource.data);
+      allow create: if isParkingAdmin() && validSlot(request.resource.data);
+      allow update: if (isParkingAdmin() && validSlot(request.resource.data)) ||
+        canSelfOccupySlot() ||
+        canSelfReleaseSlot();
       allow delete: if isParkingAdmin();
     }
 
     match /vehicles/{vehicleId} {
       allow read: if signedIn();
-      allow create, update: if isParkingAdmin() && validVehicle(request.resource.data);
+      allow create: if (isParkingAdmin() || canSelfParkVehicle()) && validVehicle(request.resource.data);
+      allow update: if (isParkingAdmin() && validVehicle(request.resource.data)) ||
+        canReleaseOwnVehicle();
       allow delete: if isParkingAdmin();
     }
 

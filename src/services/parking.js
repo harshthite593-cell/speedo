@@ -61,7 +61,7 @@ export async function addSlot({ parkingId, slotNumber }) {
   });
 }
 
-export async function parkVehicle({ parkingId, vehicleNumber, ownerName, slotNumber }) {
+export async function parkVehicle({ parkingId, vehicleNumber, ownerName, slotNumber, ownerUid }) {
   if (!parkingId || !vehicleNumber || !ownerName || !slotNumber) {
     throw new Error("INVALID_VEHICLE");
   }
@@ -80,6 +80,7 @@ export async function parkVehicle({ parkingId, vehicleNumber, ownerName, slotNum
       ownerName,
       selectedSlot: slotNumber,
       status: "parked",
+      ...(ownerUid ? { ownerUid } : {}),
       createdAt: serverTimestamp(),
       updatedAt: serverTimestamp(),
     };
@@ -92,6 +93,27 @@ export async function parkVehicle({ parkingId, vehicleNumber, ownerName, slotNum
     });
     return { id: vehicleRef.id, ...data };
   });
+}
+
+export async function prepareParkingLot(parkingId, { name, totalSlots, getIdToken } = {}) {
+  if (!parkingId) throw new Error("INVALID_PARKING");
+  const token = typeof getIdToken === "function" ? await getIdToken() : "";
+  if (!token) throw new Error("Authentication required.");
+
+  const response = await fetch(
+    `/api/parking/lots/${encodeURIComponent(parkingId)}/prepare`,
+    {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${token}`,
+      },
+      body: JSON.stringify({ name, totalSlots }),
+    }
+  );
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok) throw new Error(data.error || "Unable to prepare parking lot.");
+  return data;
 }
 
 export async function releaseVehicle(vehicleId) {

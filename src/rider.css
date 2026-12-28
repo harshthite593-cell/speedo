@@ -1,11 +1,10 @@
 /* src/pages/rider.css */
 
 .rider-page {
-  margin-top: 70px;
-  min-height: 100vh;
-  padding: 2rem 1.5rem;
+  min-height: calc(100vh - 64px);
+  padding: 20px 16px 48px;
   box-sizing: border-box;
-  background-color: var(--bg);
+  background-color: transparent;
   color: var(--text);
 }
 
@@ -144,6 +143,32 @@
   margin: 0 0 1rem;
   font-size: 0.9rem;
   color: var(--muted-text, #6b7280);
+}
+
+.rider-form-alert {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin: 0 0 1rem;
+  padding: 0.65rem 0.9rem;
+  border-radius: 12px;
+  background: #fef3c7;
+  border: 1px solid #fcd34d;
+  color: #78350f;
+  font-size: 0.88rem;
+  line-height: 1.45;
+}
+
+.rider-form-alert i {
+  flex-shrink: 0;
+  margin-top: 1px;
+  font-size: 1rem;
+}
+
+html[data-theme="dark"] .rider-form-alert {
+  background: rgba(180, 83, 9, 0.22);
+  border-color: rgba(251, 191, 36, 0.45);
+  color: #fde68a;
 }
 
 /* Grid – keep it contained */

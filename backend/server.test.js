@@ -34,16 +34,68 @@ describe("Speedo API", () => {
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
-  it("returns 502 when every Overpass endpoint fails", async () => {
+  it("falls back to the curated city parking list when Overpass is down", async () => {
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+    vi.stubGlobal("fetch", vi.fn().mockRejectedValue(new Error("offline")));
+
+    const response = await request(app).get("/api/parking");
+    expect(response.status).toBe(200);
+    expect(response.body.source).toBe("catalog");
+    expect(response.body.elements.length).toBeGreaterThan(0);
+    expect(response.body.elements[0]).toEqual(
+      expect.objectContaining({ lat: expect.any(Number), lon: expect.any(Number) })
+    );
+  });
+
+  it("returns 502 when every Overpass endpoint fails outside Solapur", async () => {
     vi.spyOn(console, "warn").mockImplementation(() => {});
     vi.stubGlobal(
       "fetch",
       vi.fn().mockRejectedValue(new Error("offline"))
     );
 
-    const response = await request(app).get("/api/parking");
+    const response = await request(app)
+      .get("/api/parking")
+      .query({ lat: 19.076, lon: 72.8777 });
     expect(response.status).toBe(502);
     expect(response.body).toHaveProperty("error");
+  });
+
+  it("queries parking around the requested location and radius", async () => {
+    const fetchMock = vi.fn().mockResolvedValue({
+      ok: true,
+      text: async () =>
+        JSON.stringify({
+          elements: [
+            { id: 10, type: "way", center: { lat: 18.52, lon: 73.85 }, tags: { name: "Nearby lot" } },
+          ],
+        }),
+    });
+    vi.stubGlobal("fetch", fetchMock);
+
+    const response = await request(app)
+      .get("/api/parking")
+      .query({ lat: 18.5204, lon: 73.8567, radius: 1500 });
+    expect(response.status).toBe(200);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    const [, options] = fetchMock.mock.calls[0];
+    const queryText = decodeURIComponent(String(options.body).replace(/^data=/, ""));
+    expect(queryText).toContain("around:1500, 18.5204, 73.8567");
+    expect(response.body.elements).toEqual([
+      expect.objectContaining({ id: 10, lat: 18.52, lon: 73.85 }),
+    ]);
+  });
+
+  it("rejects invalid coordinates", async () => {
+    const response = await request(app).get("/api/parking").query({ lat: 200, lon: 75 });
+    expect(response.status).toBe(400);
+  });
+
+  it("requires Firebase authentication to prepare a parking lot", async () => {
+    const response = await request(app)
+      .post("/api/parking/lots/saat-rasta/prepare")
+      .send({ name: "Saat Rasta Parking" });
+    expect(response.status).toBe(401);
   });
 
   it("requires Firebase authentication for the AI endpoint", async () => {

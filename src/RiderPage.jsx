@@ -34,6 +34,12 @@ const statusKeyMap = {
   rejected: "rider_status_rejected",
 };
 
+const lockedAlertKeyMap = {
+  none: "rider_form_locked_none",
+  pending: "rider_form_locked_pending",
+  rejected: "rider_form_locked_rejected",
+};
+
 export default function RiderPage() {
   const { user, getIdToken } = useAuth();
   const { showToast } = useToast();
@@ -50,7 +56,7 @@ export default function RiderPage() {
   const [codes, setCodes] = useState({});
   const [verifying, setVerifying] = useState(false);
   const [trafficMessage, setTrafficMessage] = useState("");
-  const [riderVerificationStatus, setRiderVerificationStatus] = useState("none");
+  const [riderVerificationStatus, setRiderVerificationStatus] = useState("loading");
   const [showAd, setShowAd] = useState(false);
 
   const isVerified = riderVerificationStatus === "verified";
@@ -200,7 +206,9 @@ export default function RiderPage() {
             <span
               className={`rider-verification-badge rider-verification-badge--${riderVerificationStatus}`}
             >
-              {t(statusKeyMap[riderVerificationStatus] || "rider_status_none")}
+              {riderVerificationStatus === "loading"
+                ? "…"
+                : t(statusKeyMap[riderVerificationStatus] || "rider_status_none")}
             </span>
           </div>
           <p className="rider-verification-text">{t("rider_verification_text")}</p>
@@ -216,6 +224,15 @@ export default function RiderPage() {
         <div className="rider-form-card">
           <h2 className="rider-form-title">{t("rider_form_title")}</h2>
           <p className="rider-form-help">{t("rider_form_help")}</p>
+
+          {!isVerified && riderVerificationStatus !== "loading" && (
+            <p className="rider-form-alert" role="status">
+              <i className="ri-shield-check-line" aria-hidden="true" />
+              <span>
+                {t(lockedAlertKeyMap[riderVerificationStatus] || "rider_form_locked_none")}
+              </span>
+            </p>
+          )}
 
           <div className="rider-form-grid">
             <div className="field">
@@ -259,7 +276,7 @@ export default function RiderPage() {
             </div>
 
             <div className="field field-button">
-              <button className="btn-primary" id="button1" onClick={handleCreateRoute} disabled={!isVerified}>
+              <button className="btn-primary" id="button1" onClick={handleCreateRoute}>
                 {t("rider_create_button")}
               </button>
             </div>

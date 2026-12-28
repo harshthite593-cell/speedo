@@ -98,7 +98,6 @@ export default function Vehicles() {
       <form className="admin-actions" onSubmit={handlePark}>
         <input
           className="admin-input"
-          style={{ maxWidth: 220 }}
           value={vehicleNumber}
           onChange={(event) => setVehicleNumber(event.target.value)}
           placeholder={t("admin_vehicle_number_placeholder")}
@@ -107,7 +106,6 @@ export default function Vehicles() {
         />
         <input
           className="admin-input"
-          style={{ maxWidth: 220 }}
           value={ownerName}
           onChange={(event) => setOwnerName(event.target.value)}
           placeholder={t("admin_owner_name_placeholder")}
@@ -116,7 +114,6 @@ export default function Vehicles() {
         />
         <select
           className="admin-select"
-          style={{ maxWidth: 220 }}
           value={slotNumber}
           onChange={(event) => setSlotNumber(event.target.value)}
           aria-label={t("admin_vacant_slot")}
@@ -154,17 +151,19 @@ export default function Vehicles() {
               )}
               {vehicles.map((vehicle) => (
                 <tr key={vehicle.id}>
-                  <td>{vehicle.vehicleNumber}</td>
-                  <td>{vehicle.ownerName}</td>
-                  <td>{vehicle.selectedSlot}</td>
-                  <td>
+                  <td data-label={t("admin_table_vehicle")} className="admin-table-primary">
+                    {vehicle.vehicleNumber}
+                  </td>
+                  <td data-label={t("admin_table_owner")}>{vehicle.ownerName}</td>
+                  <td data-label={t("admin_table_slot")}>{vehicle.selectedSlot}</td>
+                  <td data-label={t("admin_table_status")}>
                     <span className={`status-pill ${vehicle.status === "parked" ? "status-pill--active" : "status-pill--inactive"}`}>
                       {vehicle.status === "parked"
                         ? t("admin_status_parked")
                         : t("admin_status_left")}
                     </span>
                   </td>
-                  <td>
+                  <td data-label={t("admin_table_action")}>
                     {vehicle.status === "parked" && (
                       <button
                         className="admin-btn admin-btn--danger"
