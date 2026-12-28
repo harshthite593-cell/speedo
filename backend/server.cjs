@@ -1,6 +1,7 @@
 // backend/server.cjs
 const path = require("node:path");
 const fs = require("node:fs");
+const { createHash, timingSafeEqual } = require("node:crypto");
 const express = require("express");
 const dotenv = require("dotenv");
 const helmet = require("helmet");
@@ -57,7 +58,7 @@ function looksLikeCredentialError(error) {
   return (
     code.startsWith("app/") ||
     code === "ENOENT" ||
-    /default credentials|could not load|credential/i.test(message)
+    /default credentials|could not load|credential|project id/i.test(message)
   );
 }
 
@@ -700,8 +701,80 @@ app.post("/api/ai/command", aiLimiter, requireFirebaseAuth, async (req, res) => 
   return res.json({
     ...command,
     source,
-    modelVersion: "speedo-ai-dispatcher-v1",
+    modelVersion: "speedo-ai-dispatcher-v2",
   });
+});
+
+// Shared service-ID sign-in for traffic police kiosks and shared terminals.
+// Credentials live only in backend/.env, never in the browser bundle. A
+// successful login mints a short-lived Firebase custom token for the account
+// referenced by POLICE_AUTH_UID, which must already carry the "police" custom
+// claim — so Firestore rules keep enforcing the role on every write.
+const policeLoginLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  limit: 10,
+  standardHeaders: "draft-7",
+  legacyHeaders: false,
+});
+
+function policeLoginConfigured() {
+  return Boolean(
+    process.env.POLICE_SERVICE_ID &&
+      process.env.POLICE_PASSWORD &&
+      process.env.POLICE_AUTH_UID
+  );
+}
+
+// Hash both sides so the comparison leaks neither length nor content.
+function timingSafeMatch(expected, actual) {
+  const expectedHash = createHash("sha256").update(String(expected)).digest();
+  const actualHash = createHash("sha256").update(String(actual)).digest();
+  return timingSafeEqual(expectedHash, actualHash);
+}
+
+app.post("/api/police/login", policeLoginLimiter, async (req, res) => {
+  const { serviceId, password } = req.body || {};
+  if (
+    typeof serviceId !== "string" ||
+    !serviceId.trim() ||
+    serviceId.length > 64 ||
+    typeof password !== "string" ||
+    !password ||
+    password.length > 128
+  ) {
+    return res.status(400).json({ error: "A service ID and password are required." });
+  }
+  if (!policeLoginConfigured()) {
+    return res.status(503).json({ error: "Police sign-in is not configured on this server." });
+  }
+
+  const idOk = timingSafeMatch(process.env.POLICE_SERVICE_ID, serviceId.trim());
+  const passwordOk = timingSafeMatch(process.env.POLICE_PASSWORD, password);
+  if (!idOk || !passwordOk) {
+    console.warn("Police service login rejected: invalid credentials.");
+    return res.status(401).json({ error: "Invalid service ID or password." });
+  }
+
+  try {
+    const mint =
+      req.app.locals.createPoliceCustomToken ||
+      (async () => {
+        const { auth } = getAdminServices();
+        return auth.createCustomToken(process.env.POLICE_AUTH_UID, {
+          purpose: "police-service-login",
+        });
+      });
+    const customToken = await mint(process.env.POLICE_AUTH_UID, {
+      purpose: "police-service-login",
+    });
+    return res.json({ customToken });
+  } catch (error) {
+    if (looksLikeCredentialError(error)) {
+      return res.status(503).json({ error: "Police sign-in is not configured on this server." });
+    }
+    console.error(`Police service login failed: ${error.message}`);
+    return res.status(500).json({ error: "Police sign-in failed. Try again." });
+  }
 });
 
 // Ride codes are never included in ride documents or available to the rider.
@@ -746,7 +819,12 @@ app.post("/api/share/view", apiLimiter, async (req, res, next) => {
     res.set("Cache-Control", "no-store");
     const result = await liveShare.viewShare(getAdminServices().firestore, req.body?.token);
     return result ? res.json(result) : res.status(404).json({ error: "This share is unavailable or expired." });
-  } catch (error) { return next(error); }
+  } catch (error) {
+    if (looksLikeCredentialError(error)) {
+      return res.status(503).json({ error: "Share service is unavailable." });
+    }
+    return next(error);
+  }
 });
 
 app.post("/api/ai/safety", aiLimiter, (req, res) => {
@@ -756,7 +834,7 @@ app.post("/api/ai/safety", aiLimiter, (req, res) => {
   }
   return res.json({
     ...aiCore.detectSafetySignal(text),
-    modelVersion: "speedo-ai-dispatcher-v1",
+    modelVersion: "speedo-ai-dispatcher-v2",
   });
 });
 

@@ -610,3 +610,8 @@
 .ride-timeline li.is-done { opacity: 1; }
 .ride-timeline li > span { display: grid; place-items: center; width: 2rem; height: 2rem; border-radius: 50%; background: #dbeafe; color: #1e40af; font-weight: 700; }
 .ride-timeline li small { display: block; }
+
+/* Shared ride live map (RideSharePage) */
+.share-map-wrapper { margin: 1rem 0; border-radius: 1rem; overflow: hidden; border: 1px solid #cbd5e1; }
+.share-map { height: 320px; width: 100%; }
+@media (prefers-reduced-motion: reduce) { .share-map .leaflet-zoom-animated { transition: none; } }

@@ -36,11 +36,12 @@ function buildParkingRecords(slots, vehicles) {
 }
 
 async function loadDispatcherData(firestore) {
-  const [routes, rideRequests, trafficUpdates, slots, vehicles, riderProfiles] =
+  const [routes, rideRequests, trafficUpdates, crowdReports, slots, vehicles, riderProfiles] =
     await Promise.all([
       readCollection(firestore, "routes", 400),
       readCollection(firestore, "rideRequests", 800),
       readCollection(firestore, "trafficUpdates", 200),
+      readCollection(firestore, "crowdReports", 200),
       readCollection(firestore, "slots", 400),
       readCollection(firestore, "vehicles", 400),
       readCollection(firestore, "riderProfiles", 400),
@@ -57,6 +58,7 @@ async function loadDispatcherData(firestore) {
     routes,
     rideRequests: enrichedRequests,
     trafficUpdates,
+    crowdReports,
     parkingRecords: buildParkingRecords(slots, vehicles),
     riderProfiles,
   };
@@ -92,7 +94,7 @@ async function persistInsights(firestore, insights, generatedAt) {
       {
         ...insight,
         generatedAt,
-        modelVersion: "speedo-ai-dispatcher-v1",
+        modelVersion: "speedo-ai-dispatcher-v2",
       },
       { merge: true }
     );
@@ -107,7 +109,7 @@ async function logAiCommand(firestore, { userUid, intent, source, createdAt }) {
     intent,
     source,
     createdAt,
-    modelVersion: "speedo-ai-dispatcher-v1",
+    modelVersion: "speedo-ai-dispatcher-v2",
   });
 }
 

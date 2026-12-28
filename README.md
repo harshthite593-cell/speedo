@@ -1,6 +1,6 @@
 # Speedo
 
-Speedo is a Solapur-focused ride-sharing, traffic, parking, and emergency-assistance web app. Riders publish routes, passengers request seats, traffic authorities publish verified congestion updates, and parking operators manage slot occupancy. Firebase provides authentication and data, while a small Express API keeps private credentials and privileged writes on the server.
+Speedo is a Solapur-focused ride-sharing, traffic, parking, and emergency-assistance web app. Riders publish routes, passengers request seats, traffic authorities publish verified congestion updates, commuters crowdsource jams that police verify before they influence alerts and AI forecasts, and parking operators manage slot occupancy. Firebase provides authentication and data, while a small Express API keeps private credentials and privileged writes on the server.
 
 ## Prerequisites
 
@@ -67,7 +67,9 @@ See [`.env.example`](.env.example), [`backend/.env.example`](backend/.env.exampl
 - **Internationalization:** English, Marathi, and Hindi dictionaries with a cached `createT` translator, interpolation, and a parity check.
 - **UI:** a fixed glassy navigation bar collapses into an accessible mobile menu below 1080px; a bottom quick-action bar appears on phones. Shared design tokens, soft surfaces, focus rings, 44px touch targets, hover lifts, staggered entrance motion, and `prefers-reduced-motion` support live in `src/ui-enhancements.css` and `src/nav.css`.
 - **Voice ride booking:** `VoiceRideAssistant` uses the browser Web Speech API (Chrome/Edge) to parse a pickup/drop against the fixed `PLACES` list, finds the cheapest active route, speaks the fare, and books on a "yes" command. Unsupported or unrecognized spots receive a localized "No ride for this locations" response. Successful bookings trigger a confetti overlay, an in-app toast, and an optional browser notification. Text input is available as a fallback where speech recognition is unavailable.
-- **AI Dispatcher:** `/ai-dispatcher` adds demand forecasting, supply-gap heatmaps, explainable route ranking, Traffic Police and Parking copilots, a Safety Guardian, and a rush-hour simulator. `/api/ai/command` provides multilingual structured intent parsing with an optional Retell LLM adapter and deterministic fallback. See [AI Dispatcher docs](docs/AI_DISPATCHER.md).
+- **AI Dispatcher:** `/ai-dispatcher` adds demand forecasting, supply-gap heatmaps, explainable route ranking, police-verified community report signals, Traffic Police and Parking copilots, a Safety Guardian, and a rush-hour simulator. `/api/ai/command` provides multilingual structured intent parsing with an optional Retell LLM adapter and deterministic fallback. See [AI Dispatcher docs](docs/AI_DISPATCHER.md).
+- **Community traffic reports:** signed-in commuters report jams in one tap (`crowdReports`); traffic police verify or reject them from a live queue, verified reports are published to riders and weighted into AI demand forecasts.
+- **Roadside assistance:** a city directory of repair shops and towing services (`/roadside`). Stranded drivers pick a nearby service, generate a short multilingual emergency brief describing the issue, then call, send it on WhatsApp, or copy it. Requests are logged for police visibility and can be marked handled; police/admins curate the directory and toggle availability.
 
 ## Roles
 
@@ -80,6 +82,8 @@ npm run claim:role -- <firebase-uid> admin --remove
 ```
 
 The affected user must refresh their ID token or sign in again. `AuthProvider.refreshClaims()` is available for in-app refresh flows.
+
+For shared police terminals there is also a service-ID login on the login page: set `POLICE_SERVICE_ID`, `POLICE_PASSWORD`, and `POLICE_AUTH_UID` in `backend/.env` (see [`backend/.env.example`](backend/.env.example)) — the mapped account must already have the `police` claim. Credentials are verified only on the server and never ship to the browser.
 
 ## Testing
 
@@ -115,6 +119,8 @@ ISC
 ### Ride safety and demo
 
 Run `npm ci && npm run demo` to start the web app and API locally. The AI dispatcher has sample data without credentials; real booking, in-app ride codes, reports, and location sharing require configured Firebase and an authenticated passenger/rider. See [ride safety and deployment requirements](docs/RIDE_SAFETY.md), including TTL configuration and same-origin API proxying. Ride codes are shown in the passenger app (not sent by SMS). Live-location sharing is opt-in. Payments and rider payouts are not implemented.
+
+For hackathons and stakeholder demos, [docs/DEMO_SCRIPT.md](docs/DEMO_SCRIPT.md) maps a judge-ready pitch to real routes and buttons, lists what works with zero credentials, and includes a Wi-Fi-failure fallback plan.
 
 ### Ride progress and installability
 

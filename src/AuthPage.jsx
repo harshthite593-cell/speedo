@@ -4,6 +4,7 @@ import { auth, googleProvider } from "./Firebase";
 import { signInWithEmailAndPassword, signInWithPopup } from "firebase/auth";
 import { ensureUserProfiles } from "./services/profiles";
 import { isValidEmail, isValidPassword } from "./utils/validation";
+import PoliceServiceLogin from "./components/PoliceServiceLogin";
 import "./auth.css";
 import { useToast } from "./ToastContext";
 import { useLanguage } from "./LanguageContext";
@@ -119,6 +120,8 @@ export default function LoginPage() {
         >
           <span><i className="ri-google-fill" aria-hidden="true"></i> {t("auth_google")}</span>
         </button>
+
+        <PoliceServiceLogin />
       </div>
     </div>
   );

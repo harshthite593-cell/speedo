@@ -171,3 +171,27 @@
     padding: 1.6rem 1.7rem;
   }
 }
+
+/* Traffic police shared service login */
+.police-login {
+  margin-top: 1.6rem;
+  border-top: 1px dashed rgba(148, 163, 184, 0.5);
+  padding-top: 1.2rem;
+}
+
+.police-login-title {
+  margin: 0 0 0.3rem;
+  font-size: 0.95rem;
+  font-weight: 800;
+}
+
+.police-login-subtitle {
+  margin: 0 0 0.9rem;
+  font-size: 0.8rem;
+  color: #6b7280;
+}
+
+.police-login-btn {
+  width: 100%;
+  background: #1d4ed8;
+}

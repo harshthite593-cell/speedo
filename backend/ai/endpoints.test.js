@@ -16,11 +16,12 @@ describe("AI Dispatcher endpoints", () => {
     expect(response.body).toMatchObject({
       source: "simulation",
       scenario: "rush",
-      modelVersion: "speedo-ai-dispatcher-v1",
+      modelVersion: "speedo-ai-dispatcher-v2",
     });
     expect(response.body.insights.length).toBeGreaterThan(0);
     expect(response.body.routeCatalog.length).toBeGreaterThan(0);
     expect(response.body.trafficSummary.activeCount).toBeGreaterThan(0);
+    expect(response.body.crowdSummary.verifiedCount).toBeGreaterThan(0);
   });
 
   it("detects a safety signal without auto-dispatching", async () => {
@@ -48,6 +49,6 @@ describe("AI Dispatcher endpoints", () => {
     expect(response.status).toBe(200);
     expect(["demo", "live"]).toContain(response.body.source);
     expect(response.body.insights.length).toBeGreaterThan(0);
-    expect(response.body.modelVersion).toBe("speedo-ai-dispatcher-v1");
+    expect(response.body.modelVersion).toBe("speedo-ai-dispatcher-v2");
   });
 });

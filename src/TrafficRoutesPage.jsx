@@ -2,6 +2,8 @@ import { MapContainer, TileLayer, Marker, Popup } from "react-leaflet";
 import { useLanguage } from "./LanguageContext";
 import { createT } from "./i18n";
 import { trafficIcon } from "./utils/mapIcons";
+import CrowdReportForm from "./components/CrowdReportForm";
+import CrowdReportList from "./components/CrowdReportList";
 import "./traffic.css";
 
 const DEFAULT_CENTER = [17.6599, 75.9064];
@@ -80,6 +82,11 @@ export default function TrafficRoutesPage() {
           </MapContainer>
         </div>
       </div>
+
+      <section className="crowd-section">
+        <CrowdReportForm />
+        <CrowdReportList />
+      </section>
     </div>
   );
 }

@@ -157,9 +157,29 @@
           "order": "DESCENDING"
         }
       ]
+    },
+    {
+      "collectionGroup": "crowdReports",
+      "queryScope": "COLLECTION",
+      "fields": [
+        {
+          "fieldPath": "status",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "createdAt",
+          "order": "DESCENDING"
+        }
+      ]
     }
   ],
   "fieldOverrides": [
+    {
+      "collectionGroup": "crowdReports",
+      "fieldPath": "expiresAt",
+      "ttl": true,
+      "indexes": []
+    },
     {
       "collectionGroup": "rideShares",
       "fieldPath": "expiresAt",

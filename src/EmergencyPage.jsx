@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { NavLink } from "react-router-dom";
 import { ref, set } from "firebase/database";
 import { rtdb } from "./Firebase";
 import { useAuth } from "./contexts/AuthContext";
@@ -62,6 +63,10 @@ export default function EmergencyPage() {
 
         <div className="em-label">{t("emergency_control")}</div>
         <div className="em-footer">{t("emergency_footer")}</div>
+
+        <NavLink to="/roadside" className="em-roadside-link">
+          {t("emergency_roadside_link")}
+        </NavLink>
       </div>
     </div>
   );
