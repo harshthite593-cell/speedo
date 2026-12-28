@@ -8,12 +8,13 @@ import { createT } from "../i18n";
 import { useToast } from "../ToastContext";
 import "../auth.css";
 
-// Shared service-ID login for traffic police terminals. The server verifies
-// the credentials from backend/.env and returns a short-lived Firebase custom
-// token for the pre-authorized police account, so the police claim and every
-// Firestore rule keep working exactly as designed. No secret lives here.
+// Shared police login for traffic police terminals. Any officer ID works with
+// the shared department password; the server verifies the password from
+// backend/.env and returns a short-lived Firebase custom token for the
+// pre-authorized police account, so the police claim and every Firestore rule
+// keep working exactly as designed. No secret lives here.
 export default function PoliceServiceLogin() {
-  const [serviceId, setServiceId] = useState("");
+  const [policeId, setPoliceId] = useState("");
   const [password, setPassword] = useState("");
   const [loading, setLoading] = useState(false);
   const { showToast } = useToast();
@@ -23,7 +24,7 @@ export default function PoliceServiceLogin() {
 
   const handleLogin = async (event) => {
     event.preventDefault();
-    if (!serviceId.trim() || !password) {
+    if (!policeId.trim() || !password) {
       showToast(t("police_service_field_required"), "error");
       return;
     }
@@ -32,7 +33,7 @@ export default function PoliceServiceLogin() {
       const response = await fetch("/api/police/login", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ serviceId: serviceId.trim(), password }),
+        body: JSON.stringify({ policeId: policeId.trim(), password }),
       });
       const data = await response.json().catch(() => ({}));
       if (response.status === 429) throw new Error("rate_limited");
@@ -70,9 +71,11 @@ export default function PoliceServiceLogin() {
           {t("police_service_field_id")}
           <input
             className="login-input"
-            value={serviceId}
-            onChange={(event) => setServiceId(event.target.value)}
+            value={policeId}
+            onChange={(event) => setPoliceId(event.target.value)}
+            placeholder={t("police_service_id_placeholder")}
             autoComplete="username"
+            minLength={3}
             maxLength={64}
             required
           />

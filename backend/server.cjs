@@ -718,11 +718,7 @@ const policeLoginLimiter = rateLimit({
 });
 
 function policeLoginConfigured() {
-  return Boolean(
-    process.env.POLICE_SERVICE_ID &&
-      process.env.POLICE_PASSWORD &&
-      process.env.POLICE_AUTH_UID
-  );
+  return Boolean(process.env.POLICE_PASSWORD && process.env.POLICE_AUTH_UID);
 }
 
 // Hash both sides so the comparison leaks neither length nor content.
@@ -732,42 +728,48 @@ function timingSafeMatch(expected, actual) {
   return timingSafeEqual(expectedHash, actualHash);
 }
 
+// Any officer ID is accepted; only the shared password is verified. The
+// format check keeps obvious junk (empty strings, control characters) out of
+// logs and token claims.
+function isValidPoliceId(value) {
+  return /^[A-Za-z0-9][A-Za-z0-9 ./_-]{2,63}$/.test(value);
+}
+
 app.post("/api/police/login", policeLoginLimiter, async (req, res) => {
-  const { serviceId, password } = req.body || {};
+  const { policeId, password } = req.body || {};
   if (
-    typeof serviceId !== "string" ||
-    !serviceId.trim() ||
-    serviceId.length > 64 ||
+    typeof policeId !== "string" ||
+    !policeId.trim() ||
+    !isValidPoliceId(policeId.trim()) ||
     typeof password !== "string" ||
     !password ||
     password.length > 128
   ) {
-    return res.status(400).json({ error: "A service ID and password are required." });
+    return res.status(400).json({ error: "A police ID and password are required." });
   }
   if (!policeLoginConfigured()) {
     return res.status(503).json({ error: "Police sign-in is not configured on this server." });
   }
 
-  const idOk = timingSafeMatch(process.env.POLICE_SERVICE_ID, serviceId.trim());
-  const passwordOk = timingSafeMatch(process.env.POLICE_PASSWORD, password);
-  if (!idOk || !passwordOk) {
-    console.warn("Police service login rejected: invalid credentials.");
-    return res.status(401).json({ error: "Invalid service ID or password." });
+  if (!timingSafeMatch(process.env.POLICE_PASSWORD, password)) {
+    console.warn(`Police login rejected for ID ${policeId.trim()}.`);
+    return res.status(401).json({ error: "Invalid police ID or password." });
   }
 
   try {
     const mint =
       req.app.locals.createPoliceCustomToken ||
-      (async () => {
+      (async (uid, claims) => {
         const { auth } = getAdminServices();
-        return auth.createCustomToken(process.env.POLICE_AUTH_UID, {
-          purpose: "police-service-login",
-        });
+        return auth.createCustomToken(uid, claims);
       });
+    // The entered ID rides on the token for audit visibility; the police
+    // claim itself comes from the pre-authorized POLICE_AUTH_UID account.
     const customToken = await mint(process.env.POLICE_AUTH_UID, {
       purpose: "police-service-login",
+      policeId: policeId.trim(),
     });
-    return res.json({ customToken });
+    return res.json({ customToken, policeId: policeId.trim() });
   } catch (error) {
     if (looksLikeCredentialError(error)) {
       return res.status(503).json({ error: "Police sign-in is not configured on this server." });
